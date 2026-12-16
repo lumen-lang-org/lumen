@@ -1,0 +1,23 @@
+{
+  "feature": "501-buffer-read-numbers",
+  "cases": [
+    {
+      "id": "buffer-read.valid.int-and-float",
+      "source": "../examples/valid/read.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "7 -2\n1.5 -0.25\n0.10000000149011612\n0 0\nnan nan" }
+    },
+    {
+      "id": "buffer-read.invalid.arg-count",
+      "source": "../examples/invalid/arg-count.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "wrong number of arguments" }
+    },
+    {
+      "id": "buffer-read.invalid.string-offset",
+      "source": "../examples/invalid/string-offset.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "type mismatch" }
+    }
+  ]
+}

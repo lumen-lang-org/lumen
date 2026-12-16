@@ -2234,6 +2234,8 @@ console.log(zlib.inflateSync(zlib.deflateSync(input)) == input); // true</code><
     <a href="#buffer-at">.at</a>
     <a href="#buffer-slice">.slice</a>
     <a href="#buffer-equals">.equals</a>
+    <a href="#buffer-readInt32LE">.readInt32LE</a>
+    <a href="#buffer-readFloatLE">.readFloatLE</a>
   </div>
 
   <div class="api" id="buffer-from">
@@ -2310,6 +2312,31 @@ console.log(b.at(99)); // 0 -- out of range, not a crash</code></pre>
     comparison.</p>
 <pre><code class="lumen">console.log(Buffer.from("abc").equals(Buffer.from("abc"))); // true
 console.log(Buffer.from("abc").equals(Buffer.from("abd"))); // false</code></pre>
+  </div>
+
+  <div class="api" id="buffer-readInt32LE">
+    <h5><code>Buffer.readInt32LE(offset)</code></h5>
+    <p class="sub">int → int &mdash; the four bytes at <code>offset</code> as a
+    signed little-endian 32-bit integer. <strong>Deviation from Node</strong>:
+    out of range (a negative offset, or fewer than four bytes left) returns
+    <code>0</code> rather than throwing a <code>RangeError</code>, as
+    <code>.at</code> does.</p>
+<pre><code class="lumen">const b = Buffer.from("07000000feffffff", "hex");
+console.log(b.readInt32LE(0)); // 7
+console.log(b.readInt32LE(4)); // -2</code></pre>
+  </div>
+
+  <div class="api" id="buffer-readFloatLE">
+    <h5><code>Buffer.readFloatLE(offset)</code></h5>
+    <p class="sub">int → number &mdash; the four bytes at <code>offset</code>
+    as a little-endian IEEE 754 single-precision float, widened exactly to
+    <code>number</code>. This is how a binary file of <code>float32</code>s
+    &mdash; a model checkpoint, say &mdash; is read. <strong>Deviation from
+    Node</strong>: out of range returns <code>NaN</code> rather than throwing,
+    so a bad offset shows up in the result.</p>
+<pre><code class="lumen">const b = Buffer.from("0000c03fcdcccc3d", "hex");
+console.log(b.readFloatLE(0)); // 1.5
+console.log(b.readFloatLE(4)); // 0.10000000149011612 -- 0.1 as float32 stores it</code></pre>
   </div>
 
   <h4 id="worker">worker_threads</h4>

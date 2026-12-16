@@ -1038,6 +1038,19 @@ pub fn bufferMethod(self: *Checker, program: *ast.Program, mc: anytype, obj_type
         }
         return .buffer_type;
     }
+    if (eq(u8, name, "readInt32LE") or eq(u8, name, "readFloatLE")) {
+        // Spec 501: little-endian reads at a byte offset, Node's names.
+        if (mc.args.len != 1) {
+            _ = self.fail(line, col, "E_ARG_COUNT") catch {};
+            return null;
+        }
+        const at = self.exprType(program, mc.args[0], line, col) orelse return null;
+        if (!coerceIntArg(self, mc.args[0], at)) {
+            _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+            return null;
+        }
+        return if (eq(u8, name, "readInt32LE")) .i32 else .f64;
+    }
     if (eq(u8, name, "equals")) {
         if (mc.args.len != 1) {
             _ = self.fail(line, col, "E_ARG_COUNT") catch {};

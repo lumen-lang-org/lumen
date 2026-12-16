@@ -89,6 +89,17 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\        if (i < 0 or i >= @as(i32, @intCast(self.data.len))) return 0;
             \\        return @as(i32, self.data[@intCast(i)]);
             \\    }
+            \\    fn readInt32LE(self: *LumenBuffer, offset: i32) i32 {
+            \\        if (offset < 0 or @as(usize, @intCast(offset)) + 4 > self.data.len) return 0;
+            \\        const o: usize = @intCast(offset);
+            \\        return std.mem.readInt(i32, self.data[o..][0..4], .little);
+            \\    }
+            \\    fn readFloatLE(self: *LumenBuffer, offset: i32) f64 {
+            \\        if (offset < 0 or @as(usize, @intCast(offset)) + 4 > self.data.len) return std.math.nan(f64);
+            \\        const o: usize = @intCast(offset);
+            \\        const bits = std.mem.readInt(u32, self.data[o..][0..4], .little);
+            \\        return @as(f64, @as(f32, @bitCast(bits)));
+            \\    }
             \\    fn slice(self: *LumenBuffer, start: i32, end: i32) *LumenBuffer {
             \\        const len = @as(i32, @intCast(self.data.len));
             \\        var s = start;
