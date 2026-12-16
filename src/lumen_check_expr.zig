@@ -2059,9 +2059,17 @@ pub fn exprType(self: *Checker, program: *ast.Program, e: *ast.Expr, line: u32, 
                     _ = self.fail(line, col, "E_ARG_COUNT") catch {};
                     return null;
                 }
-                const actual_type = self.exprType(program, call.args[0], line, col) orelse return null;
+                var actual_type = self.exprType(program, call.args[0], line, col) orelse return null;
                 const expected_type = self.exprType(program, call.args[1], line, col) orelse return null;
-                if (!types.same(actual_type, expected_type)) {
+                // `expect(x).toBe(11)` with `x: number`: every numeric is a
+                // `number` in TypeScript, so an int and a float compare as
+                // numbers (spec 515), the same widening Math.pow does.
+                if (!types.same(actual_type, expected_type) and types.isNumeric(actual_type) and types.isNumeric(expected_type)) {
+                    for (call.args) |arg| {
+                        self.ensureAssignable(program, .f64, arg, line, col) catch return null;
+                    }
+                    actual_type = .f64;
+                } else if (!types.same(actual_type, expected_type)) {
                     _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
                     return null;
                 }

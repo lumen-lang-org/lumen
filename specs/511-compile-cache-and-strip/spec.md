@@ -57,7 +57,7 @@ Same machine, 4 cores, with other work running:
 | Program | Before | After, first build | After, unchanged |
 | --- | --- | --- | --- |
 | hello world | 13.4 s | 4.8 s | 0.02 s |
-| examples/tiny-llm (`--release-fast`) | 19.8 s | 6.1 s | 0.02 s |
+| std-contrib packages/tiny-llm (`--release-fast`) | 19.8 s | 6.1 s | 0.02 s |
 
 Hello world's binary went from 3.4 MB to 291 KB.
 

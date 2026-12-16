@@ -432,6 +432,11 @@ pub fn build(b: *std.Build) void {
     conformance_cmd_514.addArg("specs/514-user-function-namespace/conformance/manifest.json");
     conformance_cmd_514.addArg("zig-out/bin/lumen");
 
+    const conformance_cmd_515 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_515.step.dependOn(b.getInstallStep());
+    conformance_cmd_515.addArg("specs/515-test-numeric-and-threads/conformance/manifest.json");
+    conformance_cmd_515.addArg("zig-out/bin/lumen");
+
     const conformance_step = b.step("conformance", "Run Lumen manifest conformance cases");
     conformance_step.dependOn(&conformance_cmd.step);
     conformance_step.dependOn(&conformance_cmd_482.step);
@@ -497,4 +502,5 @@ pub fn build(b: *std.Build) void {
     conformance_step.dependOn(&conformance_cmd_512.step);
     conformance_step.dependOn(&conformance_cmd_513.step);
     conformance_step.dependOn(&conformance_cmd_514.step);
+    conformance_step.dependOn(&conformance_cmd_515.step);
 }

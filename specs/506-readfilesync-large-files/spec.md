@@ -10,7 +10,7 @@ to read a *source* file (`readFileAlloc(..., .limited(16 * 1024 * 1024))`),
 and it was carried into the runtime with that code; spec 492 rewrote the read
 loop and kept "the same 16 MiB limit the old code enforced".
 
-Found while benchmarking `examples/tiny-llm` with the 15M-parameter
+Found while benchmarking tiny-llm (std-contrib `packages/tiny-llm`) with the 15M-parameter
 TinyStories model, a 60 MB checkpoint.
 
 ## Change

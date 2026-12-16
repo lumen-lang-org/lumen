@@ -15,7 +15,7 @@ const row = weights.subarray(288, 576);            // a view, no copy
 A model checkpoint, an image, audio: large blocks of single-precision floats.
 As a `number[]` they take twice the memory, so every pass over them reads
 twice the bytes, and they cannot be handed to vector code that works on f32
-(spec 508). Found in `examples/tiny-llm`, where the 15M-parameter model's
+(spec 508). Found in tiny-llm (std-contrib `packages/tiny-llm`), where the 15M-parameter model's
 weights are 60 MB as f32 and 120 MB as `number[]`.
 
 ## Semantics

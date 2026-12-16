@@ -19,7 +19,7 @@ This loop adds in a fixed order, left to right, each addition waiting for the
 one before. JavaScript defines that order, and floating-point addition is not
 associative, so a compiler may not reorder it: the result would change in the
 last digits. That one constraint is most of the distance between Lumen and
-llama.cpp on `examples/tiny-llm` — measured, a strict f64 loop does about 47
+llama.cpp on tiny-llm (std-contrib `packages/tiny-llm`) — measured, a strict f64 loop does about 47
 tokens/s of matrix work on the 15M model, and f32 vector code with reordered
 sums about 390.
 
@@ -43,7 +43,7 @@ sits in `Math` with the other numeric functions, as `process.sleep` (spec
 
 ## Results
 
-`examples/tiny-llm` with its weights as `Float32Array` and every matrix row
+tiny-llm (std-contrib `packages/tiny-llm`) with its weights as `Float32Array` and every matrix row
 through `Math.dot`, single thread:
 
 | model | before | after | llama.cpp |

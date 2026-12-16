@@ -17,7 +17,7 @@ is a run of fixed-width numbers. Without these, the only way to read one is
 integer, and for the float a hand-written IEEE 754 decoder. That is the program
 being written around a hole in the standard library.
 
-Found while writing `examples/tiny-llm`, which loads a llama2.c checkpoint:
+Found while writing tiny-llm (std-contrib `packages/tiny-llm`), which loads a llama2.c checkpoint:
 a 28-byte header of seven `int32`s, then the weights as `float32`s.
 
 ## Semantics

@@ -8,7 +8,7 @@ specifies. Every `get`, `has`, `set`, `add` and `delete` found its key by
 scanning that list from the start. Building a map of n keys cost n^2 / 2
 comparisons.
 
-`examples/tiny-llm` builds a map from each of its 32,000 tokenizer words to
+tiny-llm (std-contrib `packages/tiny-llm`) builds a map from each of its 32,000 tokenizer words to
 the word's id. That took 909 ms, three times as long as generating 128 tokens
 with the 15M model. On its own, 32,000 `Map.set` calls took 322 ms.
 

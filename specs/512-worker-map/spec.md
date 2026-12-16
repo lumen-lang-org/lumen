@@ -85,7 +85,7 @@ from whichever thread hit it.
 
 ## Measured
 
-`examples/tiny-llm`, 128 tokens, median of 7 runs, 4 cores:
+tiny-llm (std-contrib `packages/tiny-llm`), 128 tokens, median of 7 runs, 4 cores:
 
 | Model | `LUMEN_THREADS=1` | 4 threads |
 | --- | --- | --- |

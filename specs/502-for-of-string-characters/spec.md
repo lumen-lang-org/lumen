@@ -16,7 +16,7 @@ step. Code written for that — a tokenizer looking each character up in a
 vocabulary, a counter of distinct letters — gets wrong answers here without
 any error.
 
-Found while writing `examples/tiny-llm`: its byte-pair encoder looks each
+Found while writing tiny-llm (std-contrib `packages/tiny-llm`): its byte-pair encoder looks each
 character of the prompt up in the model's vocabulary. The vocabulary has
 `"é"`; the loop offered `"\xC3"` and `"\xA9"`, which it does not, so the
 prompt `café` was encoded differently from the reference and the model's

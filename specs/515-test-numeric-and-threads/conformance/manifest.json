@@ -1,0 +1,17 @@
+{
+  "feature": "515-test-numeric-and-threads",
+  "cases": [
+    {
+      "id": "test.valid.numeric-tobe",
+      "source": "../examples/valid/numeric-tobe.ts",
+      "phase": "test-run",
+      "expect": {}
+    },
+    {
+      "id": "test.valid.worker-map-in-test",
+      "source": "../examples/valid/worker-map-in-test.ts",
+      "phase": "test-run",
+      "expect": {}
+    }
+  ]
+}

@@ -24,9 +24,9 @@ ensureAssignable:19, castAllowed:392, recordConverter:413
 Class member resolution: field/method/accessor lookup across the
 classField:27, resolveField:34, resolveStaticField:46, resolveMethod:60, resolveStaticMethod:72, resolveAccessor:84, isSubclassOf:97, checkVisibility:109, visibilityOk:125
 
-## src/lumen_check_expr.zig (2458 lines)
+## src/lumen_check_expr.zig (2466 lines)
 Expression type-checking -- `exprType` is the heart of the checker: given
-checkCbArg:32, wrapStringify:42, wrapFloat:89, exprType:97, fieldType:2437
+checkCbArg:32, wrapStringify:42, wrapFloat:89, exprType:97, fieldType:2445
 
 ## src/lumen_check_generics.zig (749 lines)
 Generic function/class/type-alias specialization (monomorphization).
@@ -52,7 +52,7 @@ fsCallType:18, pathCallType:855, processCallType:1010, osCallType:1289, readline
 Statement and function/class-body type-checking.
 declareExtern:43, checkBlock:108, checkFunctionBody:123, checkClass:191, checkMemberAssign:296, assignField:360, blockBreaksOut:374, blockReturns:433, stmtReturns:440, firstReturnExpr:472, checkVarDecl:506, checkStmt:549
 
-## src/lumen_compiler.zig (1323 lines)
+## src/lumen_compiler.zig (1331 lines)
 TypeScript-syntax -> Zig -> native compiler seed.
 CompileOptions:137, CompileError:153, Diag:154, LineOrigin:155, compileToZig:261, compileToZigWithOptions:265
 
@@ -115,7 +115,7 @@ parseDecorators:61, parseTypeDecl:119, parseOptionalMember:287, parseExternDecl:
 Type-annotation and expression parsing.
 parseTypeMember:27, consumeTypeArgClose:109, parseFunctionType:140, parseTupleType:166, parseTypeAnnotation:190, parseExpr:288, parseSpreadOrExpr:294, parseTemplateParts:305, parseTernary:341, parseCoalesce:350, isCmp:359, isComparison:362, parseOr:372, parseAnd:382, parseBitOr:392, parseBitXor:401, parseBitAnd:410, parseCmp:421, parseRelational:431, parseShift:452, parseAdd:462, parseMul:472, parseExp:482, parseUnary:491, parsePostfix:542, parsePostfixFrom:545, looksLikeArrow:659, parseArrow:687, parseDeferHelperBodyStmt:730, parsePrimary:755, isCompoundAssignOp:952, parseAssignmentTail:961, parsePrefixUpdate:984
 
-## src/lumen_runtime_fs.zig (1366 lines)
+## src/lumen_runtime_fs.zig (1367 lines)
 Runtime prelude codegen for the filesystem surface: async fs (libxev),
 emitFsRuntime:14
 
@@ -292,4 +292,4 @@ One folder per shipped slice (`specs/NNN-name/spec.md`):
 502-for-of-string-characters 503-ternary-optional-and-value 504-math-pow-mixed-numeric 
 505-nested-accumulators 506-readfilesync-large-files 507-float32array 508-math-dot 
 509-gc-pointer-free-memory 510-map-set-hash-index 511-compile-cache-and-strip 512-worker-map 
-513-switch-case-bodies 514-user-function-namespace 
+513-switch-case-bodies 514-user-function-namespace 515-test-numeric-and-threads 

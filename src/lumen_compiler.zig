@@ -443,6 +443,13 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\fn __gcUnregisterThread(registered: bool) void {
             \\    if (registered) _ = GC_unregister_my_thread();
             \\}
+            \\// `main` does this for a program; a `lumen test` binary has no `main`
+            \\// of ours, so code that starts threads calls it first. Both calls are
+            \\// safe to repeat.
+            \\fn __gcAllowThreads() void {
+            \\    GC_init();
+            \\    GC_allow_register_threads();
+            \\}
             \\fn __sa() std.mem.Allocator { return __gc_allocator; }
             \\fn __saAtomic() std.mem.Allocator { return __gc_atomic_allocator; }
             \\
@@ -453,6 +460,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
         // there is nothing to register with, and so nothing to unregister.
         try out.appendSlice(arena, "fn __gcRegisterThread() bool { return false; }\n");
         try out.appendSlice(arena, "fn __gcUnregisterThread(_: bool) void {}\n");
+        try out.appendSlice(arena, "fn __gcAllowThreads() void {}\n");
     }
     // `__saFor(T)` picks the unscanned allocator when `T` can hold no pointer
     // (numbers, bools, enums, and structs/arrays/optionals of those), so a

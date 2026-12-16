@@ -22,7 +22,7 @@ for (let h = 0; h < heads; h++) {
 ```
 
 That loop is O(pos^2) per head instead of O(pos). Found in
-`examples/tiny-llm`, where attention builds its scores this way: generation
+tiny-llm (std-contrib `packages/tiny-llm`), where attention builds its scores this way: generation
 time grew with the cube of the sequence length instead of the square.
 
 ## Change
@@ -48,5 +48,5 @@ starts empty on every iteration, exactly as the array did.
   Output is the same as before the change.
 - Its last loop builds 2000 lists of 2000 elements: 7.3 s before, 0.045 s
   after (`--release-fast`).
-- `examples/tiny-llm`, 345 tokens: 1972 ms before, 210 ms after, output
+- tiny-llm (std-contrib `packages/tiny-llm`), 345 tokens: 1972 ms before, 210 ms after, output
   unchanged byte for byte.

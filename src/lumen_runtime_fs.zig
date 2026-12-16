@@ -771,6 +771,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\            if (__k >= 1) __total = __k;
             \\        } else |_| {}
             \\    }
+            \\    __gcAllowThreads();
             \\    var __made: usize = 0;
             \\    while (__made + 1 < __total and __made < 255) : (__made += 1) {
             \\        const __th = std.Thread.spawn(.{}, __wpoolHelper, .{}) catch break;

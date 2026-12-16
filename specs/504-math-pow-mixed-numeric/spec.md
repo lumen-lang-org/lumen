@@ -14,7 +14,7 @@ Spec 403 then fixed `max`/`min` to accept mixed integer and float arguments,
 because in JavaScript every numeric argument is `number`. `pow` kept the old
 rule.
 
-Found while writing `examples/tiny-llm`: rotary position embeddings compute
+Found while writing tiny-llm (std-contrib `packages/tiny-llm`): rotary position embeddings compute
 `Math.pow(10000.0, k)` with `k` an integer-valued expression.
 
 ## Change

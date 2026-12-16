@@ -8,7 +8,7 @@ read every word of every live object looking for pointers. Byte buffers,
 `Float32Array` data and `number[]` contents never hold pointers, but they were
 scanned anyway.
 
-The cost shows up in `examples/tiny-llm`. Its 60 MB weights file was read into
+The cost shows up in tiny-llm (std-contrib `packages/tiny-llm`). Its 60 MB weights file was read into
 scanned memory and then copied into scanned `Float32Array` storage, so each
 collection read 120 MB of floats. Random float bit patterns also look like
 pointers to the collector, which keeps unrelated garbage alive. Generating
@@ -42,7 +42,7 @@ memory before reading it or reads only what was appended.
 
 ## Measured
 
-`examples/tiny-llm` with the 15M model, 128 tokens, one thread, same output
+tiny-llm (std-contrib `packages/tiny-llm`) with the 15M model, 128 tokens, one thread, same output
 byte for byte:
 
 | Build | Generation |
