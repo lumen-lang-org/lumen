@@ -201,7 +201,10 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\        return error.LumenThrow;
             \\    };
             \\    defer file.close(io);
-            \\    const read_limit: usize = 16 * 1024 * 1024;
+            \\    // The largest file a string can hold: `.length` is an i32 (spec
+            \\    // 506). This was 16 MiB, the compiler's own limit for reading a
+            \\    // source file, which kept a program from loading a 60 MB model.
+            \\    const read_limit: usize = std.math.maxInt(i32);
             \\    var list: std.ArrayListUnmanaged(u8) = .empty;
             \\    var chunk: [64 * 1024]u8 = undefined;
             \\    while (true) {

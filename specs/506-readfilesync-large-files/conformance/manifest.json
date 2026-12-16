@@ -1,0 +1,11 @@
+{
+  "feature": "506-readfilesync-large-files",
+  "cases": [
+    {
+      "id": "readfilesync.valid.larger-than-16-mib",
+      "source": "../examples/valid/large.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "20971523 true true\nsmall" }
+    }
+  ]
+}
