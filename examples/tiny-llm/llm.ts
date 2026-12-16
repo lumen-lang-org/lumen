@@ -5,11 +5,16 @@
 //
 //   sh fetch-model.sh
 //   lumen run --release-fast llm.ts "Once upon a time" 200
+//   (arguments: prompt, tokens, temperature, model file, tokenizer file)
 //
 // Lumen arrays are immutable, so nothing here writes into a vector in place.
 // Every step builds its result with `out = [...out, v]`, which the compiler
 // turns into an append on a growable list. The key/value cache is the same:
 // one flat list per run, appended to once per layer per token.
+//
+// The weights are Float32Arrays read straight from the file, and every
+// matrix row is multiplied with Math.dot, which adds in single precision in
+// whatever order is fastest. Everything else is ordinary number arithmetic.
 
 type Config = {
   dim: int;        // width of the residual stream
@@ -24,18 +29,18 @@ type Config = {
 };
 
 type Weights = {
-  embed: number[];   // vocab x dim, also the output classifier
-  rmsAtt: number[];  // layers x dim
-  wq: number[];      // layers x dim x dim
-  wk: number[];      // layers x kvDim x dim
-  wv: number[];      // layers x kvDim x dim
-  wo: number[];      // layers x dim x dim
-  rmsFfn: number[];  // layers x dim
-  w1: number[];      // layers x hidden x dim
-  w2: number[];      // layers x dim x hidden
-  w3: number[];      // layers x hidden x dim
-  rmsFinal: number[];
-  cls: number[];     // vocab x dim
+  embed: Float32Array;   // vocab x dim, also the output classifier
+  rmsAtt: Float32Array;  // layers x dim
+  wq: Float32Array;      // layers x dim x dim
+  wk: Float32Array;      // layers x kvDim x dim
+  wv: Float32Array;      // layers x kvDim x dim
+  wo: Float32Array;      // layers x dim x dim
+  rmsFfn: Float32Array;  // layers x dim
+  w1: Float32Array;      // layers x hidden x dim
+  w2: Float32Array;      // layers x dim x hidden
+  w3: Float32Array;      // layers x hidden x dim
+  rmsFinal: Float32Array;
+  cls: Float32Array;     // vocab x dim
 };
 
 type Tokenizer = {
@@ -46,10 +51,14 @@ type Tokenizer = {
 
 // ---- loading -------------------------------------------------------------
 
-function floats(b: Buffer, offset: int, n: int): number[] {
+function floats(b: Buffer, offset: int, n: int): Float32Array {
+  return new Float32Array(b, offset, n);
+}
+
+function toNumbers(a: Float32Array): number[] {
   let out: number[] = [];
-  for (let i = 0; i < n; i++) {
-    out = [...out, b.readFloatLE(offset + i * 4)];
+  for (let i = 0; i < a.length; i++) {
+    out = [...out, a[i]];
   }
   return out;
 }
@@ -117,20 +126,17 @@ function readTokenizer(path: string, vocab: int): Tokenizer {
 // ---- the math --------------------------------------------------------------
 
 // out[i] = sum_j w[base + i*n + j] * x[j], for i in 0..d
-function matmul(x: number[], w: number[], base: int, n: int, d: int): number[] {
+function matmul(x: number[], w: Float32Array, base: int, n: int, d: int): number[] {
+  const xf = Float32Array.from(x);
   let out: number[] = [];
   for (let i = 0; i < d; i++) {
     const row = base + i * n;
-    let s = 0.0;
-    for (let j = 0; j < n; j++) {
-      s += w[row + j] * x[j];
-    }
-    out = [...out, s];
+    out = [...out, Math.dot(w.subarray(row, row + n), xf)];
   }
   return out;
 }
 
-function rmsnorm(x: number[], w: number[], base: int): number[] {
+function rmsnorm(x: number[], w: Float32Array, base: int): number[] {
   let ss = 0.0;
   for (const v of x) {
     ss += v * v;
@@ -305,7 +311,7 @@ function generate(c: Config, w: Weights, t: Tokenizer, prompt: string, steps: in
   const started = Date.now();
   let made = 0;
   for (let pos = 0; pos < limit; pos++) {
-    let x = w.embed.slice(tok * c.dim, (tok + 1) * c.dim);
+    let x = toNumbers(w.embed.subarray(tok * c.dim, (tok + 1) * c.dim));
     for (let l = 0; l < c.layers; l++) {
       const xb = rmsnorm(x, w.rmsAtt, l * c.dim);
       const q = rope(matmul(xb, w.wq, l * c.dim * c.dim, c.dim, c.dim), pos, c.headSize);
@@ -333,8 +339,8 @@ function generate(c: Config, w: Weights, t: Tokenizer, prompt: string, steps: in
 }
 
 const args = process.argv;
-const modelPath = "stories260K.bin";
-const tokPath = "tok512.bin";
+const modelPath = args.length > 4 ? args[4] : "stories260K.bin";
+const tokPath = args.length > 5 ? args[5] : "tok512.bin";
 const prompt = args.length > 1 ? args[1] : "Once upon a time";
 const steps = (args.length > 2 ? parseInt(args[2]) : 256) ?? 256;
 const temperature = (args.length > 3 ? parseFloat(args[3]) : 0.0) ?? 0.0;
