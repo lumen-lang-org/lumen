@@ -1,0 +1,11 @@
+{
+  "feature": "502-for-of-string-characters",
+  "cases": [
+    {
+      "id": "for-of-string.valid.characters",
+      "source": "../examples/valid/chars.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "6 c|a|f|é|🚀|!\n2\n1,1" }
+    }
+  ]
+}

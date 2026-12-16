@@ -887,12 +887,17 @@ pub fn emitStmtWithThrow(stmt: *const Stmt, decls: *std.ArrayListUnmanaged(u8), 
             if (iter_ty == .set_type) try body.appendSlice(arena, ".values()");
             try body.appendSlice(arena, ";\n");
             try body.print(arena, "    var {s}: usize = 0;\n", .{idx});
-            try body.print(arena, "    {s}while ({s} < {s}.len) : ({s} += 1) {{\n", .{ try labelPrefix(arena, loop.label, loop.body), idx, seq, idx });
-            // String iteration yields single-character substrings ([]const u8);
-            // array iteration yields the element directly.
             if (types.isStringLike(iter_ty)) {
-                try body.print(arena, "    const {s}: {s} = {s}[{s} .. {s} + 1];\n", .{ binding, elem_zig, seq, idx, idx });
+                // String iteration yields one character per step, as in JS: a
+                // whole UTF-8 sequence (spec 502), so "café" gives four strings
+                // and "é" arrives intact. A malformed lead byte, or a sequence
+                // cut short by the end of the string, yields that one byte.
+                try body.print(arena, "    var {s}_n: usize = 1;\n", .{idx});
+                try body.print(arena, "    {s}while ({s} < {s}.len) : ({s} += {s}_n) {{\n", .{ try labelPrefix(arena, loop.label, loop.body), idx, seq, idx, idx });
+                try body.print(arena, "    {s}_n = @min(@as(usize, std.unicode.utf8ByteSequenceLength({s}[{s}]) catch 1), {s}.len - {s});\n", .{ idx, seq, idx, seq, idx });
+                try body.print(arena, "    const {s}: {s} = {s}[{s} .. {s} + {s}_n];\n", .{ binding, elem_zig, seq, idx, idx, idx });
             } else {
+                try body.print(arena, "    {s}while ({s} < {s}.len) : ({s} += 1) {{\n", .{ try labelPrefix(arena, loop.label, loop.body), idx, seq, idx });
                 try body.print(arena, "    const {s}: {s} = {s}[{s}];\n", .{ binding, elem_zig, seq, idx });
             }
             // JS allows an unused loop variable; Zig does not. Mark it used so a
