@@ -126,14 +126,11 @@ function readTokenizer(path: string, vocab: int): Tokenizer {
 // ---- the math --------------------------------------------------------------
 
 // out[i] = sum_j w[base + i*n + j] * x[j], for i in 0..d
+// The rows are independent, so Worker.map splits them across every core.
+// LUMEN_THREADS=1 runs them on one.
 function matmul(x: number[], w: Float32Array, base: int, n: int, d: int): number[] {
   const xf = Float32Array.from(x);
-  let out: number[] = [];
-  for (let i = 0; i < d; i++) {
-    const row = base + i * n;
-    out = [...out, Math.dot(w.subarray(row, row + n), xf)];
-  }
-  return out;
+  return Worker.map(d, (i: int) => Math.dot(w.subarray(base + i * n, base + i * n + n), xf));
 }
 
 function rmsnorm(x: number[], w: Float32Array, base: int): number[] {

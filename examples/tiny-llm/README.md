@@ -60,14 +60,11 @@ layer per token, with entry `(position, layer)` at a computed offset.
 ## Fast where it matters
 
 The weights are `Float32Array`s, and `matmul` multiplies each row with
-`Math.dot`:
+`Math.dot`, the rows split across every core with `Worker.map`:
 
 ```ts
 const xf = Float32Array.from(x);
-for (let i = 0; i < d; i++) {
-  const row = base + i * n;
-  out = [...out, Math.dot(w.subarray(row, row + n), xf)];
-}
+return Worker.map(d, (i: int) => Math.dot(w.subarray(base + i * n, base + i * n + n), xf));
 ```
 
 `Math.dot` adds in single precision with vector instructions, in whatever
@@ -76,15 +73,25 @@ of the additions, and changing it changes the last digits. So the program asks
 for it by name, in one place, and everything else (attention, normalization,
 sampling) is ordinary `number` arithmetic with JavaScript's results.
 
-Against llama.cpp on the same machine, one thread, generating 128 tokens:
+`Worker.map` gives the same answer on any number of threads: each row is one
+call, and the calls do not share anything they could change. `LUMEN_THREADS=1`
+runs it on one core.
 
-| Model | Lumen, strict loops | Lumen, `Math.dot` | llama.cpp |
-| --- | --- | --- | --- |
-| stories15M (60 MB) | 41 tok/s | ~234 tok/s | 352 tok/s |
-| stories260K (1 MB) | ~2,950 tok/s | ~3,760 tok/s | ~5,560 tok/s |
+Against llama.cpp on the same machine (4 cores, AVX-512), generating 128
+tokens:
 
-The matrix multiplies run at the speed of the vector unit; most of what is left
-is attention, which stays strict, and garbage collection.
+| Model | Lumen, 1 thread | Lumen, 4 threads | llama.cpp, 1 thread | llama.cpp, 4 threads |
+| --- | --- | --- | --- | --- |
+| stories15M (60 MB) | 295 tok/s | 500 tok/s | 362 tok/s | 986 tok/s |
+| stories260K (1 MB) | ~2,800 tok/s | ~2,800 tok/s | ~5,060 tok/s | ~6,060 tok/s |
+
+Before `Math.dot`, with strict loops, the 15M model ran at 41 tok/s. The 260K
+model is too small to split: each row is 64 floats, so `Worker.map` sees the
+job is shorter than waking another thread and keeps it on one.
+
+The matrix multiplies run at the speed of the vector unit. What is left is
+attention, normalization and the per-step allocations, which run on one
+thread.
 
 ## Checked against a reference
 
@@ -100,8 +107,8 @@ llama.cpp, which were not measured.
 
 ## What it took from the compiler
 
-Writing this found eight gaps, each fixed in the compiler rather than worked
-around here:
+Writing this found the gaps below, each fixed in the compiler rather than
+worked around here:
 
 - spec 501: `Buffer.readInt32LE` and `Buffer.readFloatLE`, to read the
   checkpoint.
@@ -117,3 +124,11 @@ around here:
   loads.
 - spec 507: `Float32Array`, so weights are stored as the file stores them.
 - spec 508: `Math.dot`, the vectorized dot product.
+- spec 509: bytes and floats go in memory the garbage collector does not
+  scan. It had been reading the 60 MB of weights on every collection.
+- spec 510: `Map` and `Set` find keys by hash. Loading the 32,000-word
+  tokenizer went from 909 ms to 11 ms.
+- spec 511: unchanged programs are not rebuilt, and release builds leave out
+  debug info nothing reads. Compiling this file went from 20 s to 6 s, and to
+  nothing when it has not changed.
+- spec 512: `Worker.map`, a parallel loop on a reused pool of threads.

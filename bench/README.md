@@ -63,3 +63,6 @@ lumen compile --release-fast bench2.ts && ./bench2
 # Node
 node bench2.mjs
 ```
+
+A second, Lumen-only suite in [`suite/`](suite/README.md) covers the
+collector, `Map`/`Set`, `Math.dot` and `Worker.map`.
