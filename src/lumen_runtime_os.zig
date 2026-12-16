@@ -122,17 +122,17 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\}
             \\fn __f32Alloc(n: i32) *LumenF32Array {
             \\    const size: usize = if (n < 0) 0 else @intCast(n);
-            \\    const d = __sa().alloc(f32, size) catch unreachable;
+            \\    const d = __saAtomic().alloc(f32, size) catch unreachable;
             \\    @memset(d, 0);
             \\    return LumenF32Array.__wrap(d);
             \\}
             \\fn __f32FromF64(xs: []const f64) *LumenF32Array {
-            \\    const d = __sa().alloc(f32, xs.len) catch unreachable;
+            \\    const d = __saAtomic().alloc(f32, xs.len) catch unreachable;
             \\    for (xs, d) |x, *o| o.* = @floatCast(x);
             \\    return LumenF32Array.__wrap(d);
             \\}
             \\fn __f32FromI32(xs: []const i32) *LumenF32Array {
-            \\    const d = __sa().alloc(f32, xs.len) catch unreachable;
+            \\    const d = __saAtomic().alloc(f32, xs.len) catch unreachable;
             \\    for (xs, d) |x, *o| o.* = @floatFromInt(x);
             \\    return LumenF32Array.__wrap(d);
             \\}
@@ -142,7 +142,7 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\    const o: usize = @intCast(offset);
             \\    const n: usize = @intCast(count);
             \\    if (o + n * 4 > bytes.len) return LumenF32Array.__wrap(&.{});
-            \\    const d = __sa().alloc(f32, n) catch unreachable;
+            \\    const d = __saAtomic().alloc(f32, n) catch unreachable;
             \\    for (d, 0..) |*f, i| f.* = @bitCast(std.mem.readInt(u32, bytes[o + i * 4 ..][0..4], .little));
             \\    return LumenF32Array.__wrap(d);
             \\}
@@ -200,12 +200,12 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\    }
             \\    fn toString(self: *LumenBuffer, encoding: []const u8) []const u8 {
             \\        if (std.mem.eql(u8, encoding, "hex")) {
-            \\            return std.fmt.allocPrint(__sa(), "{x}", .{self.data}) catch "";
+            \\            return std.fmt.allocPrint(__saAtomic(), "{x}", .{self.data}) catch "";
             \\        }
             \\        if (std.mem.eql(u8, encoding, "base64")) {
             \\            const enc = std.base64.standard.Encoder;
             \\            const n = enc.calcSize(self.data.len);
-            \\            const buf = __sa().alloc(u8, n) catch return "";
+            \\            const buf = __saAtomic().alloc(u8, n) catch return "";
             \\            return enc.encode(buf, self.data);
             \\        }
             \\        return self.data;
@@ -218,14 +218,14 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\    if (std.mem.eql(u8, encoding, "hex")) {
             \\        if (s.len % 2 != 0) return LumenBuffer.__wrap("");
             \\        const n = s.len / 2;
-            \\        const buf = __sa().alloc(u8, n) catch return LumenBuffer.__wrap("");
+            \\        const buf = __saAtomic().alloc(u8, n) catch return LumenBuffer.__wrap("");
             \\        _ = std.fmt.hexToBytes(buf, s) catch return LumenBuffer.__wrap("");
             \\        return LumenBuffer.__wrap(buf);
             \\    }
             \\    if (std.mem.eql(u8, encoding, "base64")) {
             \\        const dec = std.base64.standard.Decoder;
             \\        const dlen = dec.calcSizeForSlice(s) catch return LumenBuffer.__wrap("");
-            \\        const buf = __sa().alloc(u8, dlen) catch return LumenBuffer.__wrap("");
+            \\        const buf = __saAtomic().alloc(u8, dlen) catch return LumenBuffer.__wrap("");
             \\        dec.decode(buf, s) catch return LumenBuffer.__wrap("");
             \\        return LumenBuffer.__wrap(buf);
             \\    }
@@ -233,7 +233,7 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\}
             \\fn __bufferAlloc(n: i32) *LumenBuffer {
             \\    const size: usize = if (n < 0) 0 else @intCast(n);
-            \\    const buf = __sa().alloc(u8, size) catch unreachable;
+            \\    const buf = __saAtomic().alloc(u8, size) catch unreachable;
             \\    @memset(buf, 0);
             \\    return LumenBuffer.__wrap(buf);
             \\}
@@ -427,11 +427,11 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\        p.* = .{ .child = child, .io = io };
             \\        if (p.child) |*c| {
             \\            if (c.stdin) |f| {
-            \\                const wbuf = __sa().alloc(u8, 65536) catch unreachable;
+            \\                const wbuf = __saAtomic().alloc(u8, 65536) catch unreachable;
             \\                p.stdin_writer = f.writerStreaming(io, wbuf);
             \\            }
             \\            if (c.stdout) |f| {
-            \\                const rbuf = __sa().alloc(u8, 65536) catch unreachable;
+            \\                const rbuf = __saAtomic().alloc(u8, 65536) catch unreachable;
             \\                p.stdout_reader = f.reader(io, rbuf);
             \\            }
             \\        }
@@ -463,7 +463,7 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\            break :blk left;
             \\        };
             \\        if (raw.len == 0) return "";
-            \\        return __sa().dupe(u8, raw) catch "";
+            \\        return __saAtomic().dupe(u8, raw) catch "";
             \\    }
             \\    fn close(self: *LumenChildProcess) void {
             \\        if (!self.alive) return;
@@ -914,14 +914,14 @@ pub fn emitOsCryptoRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanage
         try out.appendSlice(arena,
             \\fn __cryptoRandomBytesBuffer(io: std.Io, n: i32) *LumenBuffer {
             \\    const count: usize = @intCast(@max(n, 0));
-            \\    const buf = __sa().alloc(u8, count) catch return LumenBuffer.__wrap("");
+            \\    const buf = __saAtomic().alloc(u8, count) catch return LumenBuffer.__wrap("");
             \\    std.Io.random(io, buf);
             \\    return LumenBuffer.__wrap(buf);
             \\}
             \\fn __cryptoHmacSync(key: *LumenBuffer, data: *LumenBuffer) *LumenBuffer {
             \\    var out: [std.crypto.auth.hmac.sha2.HmacSha256.mac_length]u8 = undefined;
             \\    std.crypto.auth.hmac.sha2.HmacSha256.create(&out, data.data, key.data);
-            \\    const buf = __sa().alloc(u8, out.len) catch return LumenBuffer.__wrap("");
+            \\    const buf = __saAtomic().alloc(u8, out.len) catch return LumenBuffer.__wrap("");
             \\    @memcpy(buf, &out);
             \\    return LumenBuffer.__wrap(buf);
             \\}
@@ -932,10 +932,10 @@ pub fn emitOsCryptoRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanage
             \\    @memcpy(&k, key.data);
             \\    var n: [Aead.nonce_length]u8 = undefined;
             \\    @memcpy(&n, iv.data);
-            \\    const c = __sa().alloc(u8, data.data.len) catch return LumenBuffer.__wrap("");
+            \\    const c = __saAtomic().alloc(u8, data.data.len) catch return LumenBuffer.__wrap("");
             \\    var tag: [Aead.tag_length]u8 = undefined;
             \\    Aead.encrypt(c, &tag, data.data, "", n, k);
-            \\    const combined = __sa().alloc(u8, c.len + Aead.tag_length) catch return LumenBuffer.__wrap("");
+            \\    const combined = __saAtomic().alloc(u8, c.len + Aead.tag_length) catch return LumenBuffer.__wrap("");
             \\    @memcpy(combined[0..c.len], c);
             \\    @memcpy(combined[c.len..], &tag);
             \\    return LumenBuffer.__wrap(combined);
@@ -950,19 +950,19 @@ pub fn emitOsCryptoRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanage
             \\    const clen = data.data.len - Aead.tag_length;
             \\    var tag: [Aead.tag_length]u8 = undefined;
             \\    @memcpy(&tag, data.data[clen..]);
-            \\    const m = __sa().alloc(u8, clen) catch return LumenBuffer.__wrap("");
+            \\    const m = __saAtomic().alloc(u8, clen) catch return LumenBuffer.__wrap("");
             \\    Aead.decrypt(m, data.data[0..clen], tag, "", n, k) catch return LumenBuffer.__wrap("");
             \\    return LumenBuffer.__wrap(m);
             \\}
             \\fn __cryptoPbkdf2Sync(password: *LumenBuffer, salt: *LumenBuffer, iterations: i32, keylen: i32) *LumenBuffer {
             \\    if (iterations < 1 or keylen <= 0) return LumenBuffer.__wrap("");
-            \\    const dk = __sa().alloc(u8, @intCast(keylen)) catch return LumenBuffer.__wrap("");
+            \\    const dk = __saAtomic().alloc(u8, @intCast(keylen)) catch return LumenBuffer.__wrap("");
             \\    std.crypto.pwhash.pbkdf2(dk, password.data, salt.data, @intCast(iterations), std.crypto.auth.hmac.sha2.HmacSha256) catch return LumenBuffer.__wrap("");
             \\    return LumenBuffer.__wrap(dk);
             \\}
             \\fn __cryptoScryptSync(password: *LumenBuffer, salt: *LumenBuffer, keylen: i32) *LumenBuffer {
             \\    if (keylen <= 0) return LumenBuffer.__wrap("");
-            \\    const dk = __sa().alloc(u8, @intCast(keylen)) catch return LumenBuffer.__wrap("");
+            \\    const dk = __saAtomic().alloc(u8, @intCast(keylen)) catch return LumenBuffer.__wrap("");
             \\    // Node's own crypto.scrypt default cost parameters
             \\    // (N=16384, r=8, p=1) -- see spec 061's "Cost parameter
             \\    // choice" for why this is used instead of Zig's own
@@ -1017,7 +1017,7 @@ pub fn emitOsCryptoRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanage
             \\            inline else => |*h| {
             \\                var out: [@TypeOf(h.*).digest_length]u8 = undefined;
             \\                h.final(&out);
-            \\                const buf = __sa().alloc(u8, out.len) catch return LumenBuffer.__wrap("");
+            \\                const buf = __saAtomic().alloc(u8, out.len) catch return LumenBuffer.__wrap("");
             \\                @memcpy(buf, &out);
             \\                return LumenBuffer.__wrap(buf);
             \\            },
@@ -1056,7 +1056,7 @@ pub fn emitOsCryptoRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanage
             \\            inline else => |*h| {
             \\                var out: [@TypeOf(h.*).mac_length]u8 = undefined;
             \\                h.final(&out);
-            \\                const buf = __sa().alloc(u8, out.len) catch return LumenBuffer.__wrap("");
+            \\                const buf = __saAtomic().alloc(u8, out.len) catch return LumenBuffer.__wrap("");
             \\                @memcpy(buf, &out);
             \\                return LumenBuffer.__wrap(buf);
             \\            },

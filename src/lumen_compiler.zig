@@ -400,9 +400,15 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
         // trying to suspend it. Register returns GC_DUPLICATE (1) rather than
         // GC_SUCCESS (0) when the thread was already registered, and that
         // caller must not unregister: the registration is the outer frame's.
+        // `__saAtomic` hands out memory the collector never scans: bytes and
+        // floats hold no pointers, and scanning them both costs time and makes
+        // random bit patterns pin unrelated objects. A 60 MB weights file read
+        // into scanned memory is scanned on every collection. Use it only for
+        // element types with no pointers in them (u8, f32, f64, i32, bool).
         try out.appendSlice(arena,
             \\extern fn GC_init() void;
             \\extern fn GC_malloc(size: usize) ?*anyopaque;
+            \\extern fn GC_malloc_atomic(size: usize) ?*anyopaque;
             \\extern fn GC_memalign(alignment: usize, size: usize) ?*anyopaque;
             \\extern fn GC_allow_register_threads() void;
             \\extern fn GC_get_stack_base(sb: *anyopaque) c_int;
@@ -422,6 +428,13 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\fn __gcFreeFn(_: *anyopaque, _: []u8, _: std.mem.Alignment, _: usize) void {}
             \\const __gc_vtable: std.mem.Allocator.VTable = .{ .alloc = __gcAllocFn, .resize = __gcResizeFn, .remap = __gcRemapFn, .free = __gcFreeFn };
             \\const __gc_allocator: std.mem.Allocator = .{ .ptr = undefined, .vtable = &__gc_vtable };
+            \\fn __gcAtomicAllocFn(_: *anyopaque, __len: usize, __alignment: std.mem.Alignment, _: usize) ?[*]u8 {
+            \\    const __a = __alignment.toByteUnits();
+            \\    const __p = if (__a <= 8) GC_malloc_atomic(__len) else GC_memalign(__a, __len);
+            \\    return @ptrCast(__p);
+            \\}
+            \\const __gc_atomic_vtable: std.mem.Allocator.VTable = .{ .alloc = __gcAtomicAllocFn, .resize = __gcResizeFn, .remap = __gcRemapFn, .free = __gcFreeFn };
+            \\const __gc_atomic_allocator: std.mem.Allocator = .{ .ptr = undefined, .vtable = &__gc_atomic_vtable };
             \\fn __gcRegisterThread() bool {
             \\    var sb: [4]usize = undefined;
             \\    _ = GC_get_stack_base(@ptrCast(&sb));
@@ -431,15 +444,41 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\    if (registered) _ = GC_unregister_my_thread();
             \\}
             \\fn __sa() std.mem.Allocator { return __gc_allocator; }
+            \\fn __saAtomic() std.mem.Allocator { return __gc_atomic_allocator; }
             \\
         );
     } else {
-        try out.appendSlice(arena, "var __sa_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);\nfn __sa() std.mem.Allocator { return __sa_arena.allocator(); }\n");
+        try out.appendSlice(arena, "var __sa_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);\nfn __sa() std.mem.Allocator { return __sa_arena.allocator(); }\nfn __saAtomic() std.mem.Allocator { return __sa(); }\n");
         // Thread entries call these unconditionally; without the collector
         // there is nothing to register with, and so nothing to unregister.
         try out.appendSlice(arena, "fn __gcRegisterThread() bool { return false; }\n");
         try out.appendSlice(arena, "fn __gcUnregisterThread(_: bool) void {}\n");
     }
+    // `__saFor(T)` picks the unscanned allocator when `T` can hold no pointer
+    // (numbers, bools, enums, and structs/arrays/optionals of those), so a
+    // `number[]` built in a loop is never scanned by the collector.
+    try out.appendSlice(arena,
+        \\fn __pointerFree(comptime T: type) bool {
+        \\    return switch (@typeInfo(T)) {
+        \\        .int, .float, .bool, .@"enum", .void => true,
+        \\        .array => |__a| __pointerFree(__a.child),
+        \\        .optional => |__o| __pointerFree(__o.child),
+        \\        .vector => |__v| __pointerFree(__v.child),
+        \\        .@"struct" => |__st| __blk: {
+        \\            for (__st.fields) |__f| if (!__pointerFree(__f.type)) break :__blk false;
+        \\            break :__blk true;
+        \\        },
+        \\        else => false,
+        \\    };
+        \\}
+        \\fn __saFor(comptime T: type) std.mem.Allocator {
+        \\    return if (comptime __pointerFree(T)) __saAtomic() else __sa();
+        \\}
+        \\fn __allocN(comptime T: type, __n: usize) error{OutOfMemory}![]T {
+        \\    return __saFor(T).alloc(T, __n);
+        \\}
+        \\
+    );
     // JS-semantics parseInt/parseFloat: skip leading whitespace, read an optional
     // sign, then consume the longest valid numeric prefix, ignoring trailing
     // garbage. parseInt honors a `0x` prefix when the radix is 16 or unspecified
@@ -453,7 +492,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\fn __numToPrecision(__x: f64, __p: usize) []const u8 {
             \\    if (__x == 0) {
             \\        if (__p <= 1) return "0";
-            \\        return std.fmt.allocPrint(__sa(), "{d:.[1]}", .{ @as(f64, 0), __p - 1 }) catch "0";
+            \\        return std.fmt.allocPrint(__saAtomic(), "{d:.[1]}", .{ @as(f64, 0), __p - 1 }) catch "0";
             \\    }
             \\    const __neg = __x < 0;
             \\    const __ax = @abs(__x);
@@ -461,7 +500,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\    var __body: []const u8 = undefined;
             \\    if (__e < -6 or __e >= @as(i32, @intCast(__p))) {
             \\        // Exponential notation with p-1 fraction digits, JS '+' sign.
-            \\        const __raw = std.fmt.allocPrint(__sa(), "{e:.[1]}", .{ __ax, __p - 1 }) catch return "";
+            \\        const __raw = std.fmt.allocPrint(__saAtomic(), "{e:.[1]}", .{ __ax, __p - 1 }) catch return "";
             \\        var __ob: std.ArrayListUnmanaged(u8) = .empty;
             \\        for (__raw, 0..) |__c, __ci| {
             \\            __ob.append(__sa(), __c) catch return "";
@@ -471,7 +510,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\    } else {
             \\        const __frac: i32 = @as(i32, @intCast(__p)) - 1 - __e;
             \\        const __fd: usize = if (__frac < 0) 0 else @intCast(__frac);
-            \\        __body = std.fmt.allocPrint(__sa(), "{d:.[1]}", .{ __ax, __fd }) catch return "";
+            \\        __body = std.fmt.allocPrint(__saAtomic(), "{d:.[1]}", .{ __ax, __fd }) catch return "";
             \\    }
             \\    if (__neg) return std.mem.concat(__sa(), u8, &.{ "-", __body }) catch return __body;
             \\    return __body;
@@ -487,7 +526,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\fn __numLocaleString(__x: f64) []const u8 {
             \\    const __neg = __x < 0;
             \\    // Round to 3 fraction digits, then split integer / fraction text.
-            \\    const __raw = std.fmt.allocPrint(__sa(), "{d:.3}", .{@abs(__x)}) catch return "";
+            \\    const __raw = std.fmt.allocPrint(__saAtomic(), "{d:.3}", .{@abs(__x)}) catch return "";
             \\    const __dot = std.mem.indexOfScalar(u8, __raw, '.') orelse __raw.len;
             \\    const __int = __raw[0..__dot];
             \\    var __frac: []const u8 = if (__dot < __raw.len) __raw[__dot + 1 ..] else "";
@@ -732,6 +771,60 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\    if (T == []const u8) return std.mem.eql(u8, a, b);
             \\    return a == b;
             \\}
+            \\// A hash that agrees with `__lumenEql`: string contents, and `0` and
+            \\// `-0` hash alike because `==` calls them equal.
+            \\fn __lumenHash(comptime T: type, v: T) u64 {
+            \\    if (T == []const u8) return std.hash.Wyhash.hash(0, v);
+            \\    if (@typeInfo(T) == .float) {
+            \\        const __z: T = if (v == 0) 0 else v;
+            \\        return std.hash.Wyhash.hash(0, std.mem.asBytes(&__z));
+            \\    }
+            \\    var __h = std.hash.Wyhash.init(0);
+            \\    std.hash.autoHash(&__h, v);
+            \\    return __h.final();
+            \\}
+            \\// Position of each key in a Map's or Set's insertion-ordered list. Built
+            \\// once the list reaches `__lumen_index_min` entries; below that a scan
+            \\// is faster than hashing.
+            \\const __lumen_index_min = 8;
+            \\fn __LumenIndex(comptime K: type) type {
+            \\    const Ctx = struct {
+            \\        pub fn hash(_: @This(), k: K) u64 { return __lumenHash(K, k); }
+            \\        pub fn eql(_: @This(), a: K, b: K) bool { return __lumenEql(K, a, b); }
+            \\    };
+            \\    return struct {
+            \\        const Self = @This();
+            \\        map: std.HashMapUnmanaged(K, u32, Ctx, 80) = .empty,
+            \\        built: bool = false,
+            \\        fn find(self: *Self, list: []const K, key: K) ?usize {
+            \\            if (!self.built) {
+            \\                for (list, 0..) |k, i| { if (__lumenEql(K, k, key)) return i; }
+            \\                return null;
+            \\            }
+            \\            return if (self.map.get(key)) |i| i else null;
+            \\        }
+            \\        // Called after `key` was appended at `list.len - 1`.
+            \\        fn added(self: *Self, list: []const K) void {
+            \\            if (self.built) {
+            \\                self.map.put(__sa(), list[list.len - 1], @intCast(list.len - 1)) catch unreachable;
+            \\            } else if (list.len >= __lumen_index_min) {
+            \\                for (list, 0..) |k, i| self.map.put(__sa(), k, @intCast(i)) catch unreachable;
+            \\                self.built = true;
+            \\            }
+            \\        }
+            \\        // Called after the entry at `at` was removed from the list.
+            \\        fn removed(self: *Self, key: K, at: usize) void {
+            \\            if (!self.built) return;
+            \\            _ = self.map.remove(key);
+            \\            var it = self.map.valueIterator();
+            \\            while (it.next()) |p| { if (p.* > at) p.* -= 1; }
+            \\        }
+            \\        fn clear(self: *Self) void {
+            \\            self.map.clearRetainingCapacity();
+            \\            self.built = false;
+            \\        }
+            \\    };
+            \\}
             \\
         );
         // lumen#12 turned out to be two separate bugs that both surface as
@@ -787,7 +880,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
         //    once" into an immediate, addressable error.
         try out.appendSlice(arena,
             \\fn __lumenOwn(comptime T: type, v: T) T {
-            \\    if (T == []const u8) return __sa().dupe(u8, v) catch unreachable;
+            \\    if (T == []const u8) return __saAtomic().dupe(u8, v) catch unreachable;
             \\    return v;
             \\}
             \\
@@ -817,6 +910,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\        const Self = @This();
             \\        keys_: std.ArrayListUnmanaged(K) = .empty,
             \\        values_: std.ArrayListUnmanaged(V) = .empty,
+            \\        index_: __LumenIndex(K) = .{},
             \\        __writing: std.atomic.Value(bool) = .init(false),
             \\        fn __init() *Self {
             \\            const p = __sa().create(Self) catch unreachable;
@@ -824,8 +918,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\            return p;
             \\        }
             \\        fn __find(self: *Self, key: K) ?usize {
-            \\            for (self.keys_.items, 0..) |k, i| { if (__lumenEql(K, k, key)) return i; }
-            \\            return null;
+            \\            return self.index_.find(self.keys_.items, key);
             \\        }
             \\        fn set(self: *Self, key: K, value: V) void {
             \\            __lumenRaceBeginWrite(&self.__writing);
@@ -834,6 +927,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\            if (self.__find(key)) |i| { self.values_.items[i] = owned_value; return; }
             \\            self.keys_.append(__sa(), __lumenOwn(K, key)) catch unreachable;
             \\            self.values_.append(__sa(), owned_value) catch unreachable;
+            \\            self.index_.added(self.keys_.items);
             \\        }
             \\        fn get(self: *Self, key: K) ?V {
             \\            __lumenRaceCheck(&self.__writing);
@@ -845,8 +939,9 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\            __lumenRaceBeginWrite(&self.__writing);
             \\            defer __lumenRaceEndWrite(&self.__writing);
             \\            if (self.__find(key)) |i| {
-            \\                _ = self.keys_.orderedRemove(i);
+            \\                const __k = self.keys_.orderedRemove(i);
             \\                _ = self.values_.orderedRemove(i);
+            \\                self.index_.removed(__k, i);
             \\                return true;
             \\            }
             \\            return false;
@@ -856,6 +951,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\            __lumenRaceBeginWrite(&self.__writing);
             \\            defer __lumenRaceEndWrite(&self.__writing);
             \\            self.keys_.clearRetainingCapacity(); self.values_.clearRetainingCapacity();
+            \\            self.index_.clear();
             \\        }
             \\        fn keys(self: *Self) []const K { __lumenRaceCheck(&self.__writing); return self.keys_.items; }
             \\        fn values(self: *Self) []const V { __lumenRaceCheck(&self.__writing); return self.values_.items; }
@@ -879,6 +975,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\    return struct {
             \\        const Self = @This();
             \\        items_: std.ArrayListUnmanaged(T) = .empty,
+            \\        index_: __LumenIndex(T) = .{},
             \\        __writing: std.atomic.Value(bool) = .init(false),
             \\        fn __init() *Self {
             \\            const p = __sa().create(Self) catch unreachable;
@@ -886,20 +983,20 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\            return p;
             \\        }
             \\        fn __find(self: *Self, value: T) ?usize {
-            \\            for (self.items_.items, 0..) |v, i| { if (__lumenEql(T, v, value)) return i; }
-            \\            return null;
+            \\            return self.index_.find(self.items_.items, value);
             \\        }
             \\        fn add(self: *Self, value: T) void {
             \\            __lumenRaceBeginWrite(&self.__writing);
             \\            defer __lumenRaceEndWrite(&self.__writing);
             \\            if (self.__find(value) != null) return;
             \\            self.items_.append(__sa(), __lumenOwn(T, value)) catch unreachable;
+            \\            self.index_.added(self.items_.items);
             \\        }
             \\        fn has(self: *Self, value: T) bool { __lumenRaceCheck(&self.__writing); return self.__find(value) != null; }
             \\        fn delete(self: *Self, value: T) bool {
             \\            __lumenRaceBeginWrite(&self.__writing);
             \\            defer __lumenRaceEndWrite(&self.__writing);
-            \\            if (self.__find(value)) |i| { _ = self.items_.orderedRemove(i); return true; }
+            \\            if (self.__find(value)) |i| { const __v = self.items_.orderedRemove(i); self.index_.removed(__v, i); return true; }
             \\            return false;
             \\        }
             \\        fn size(self: *Self) i32 { __lumenRaceCheck(&self.__writing); return @intCast(self.items_.items.len); }
@@ -907,6 +1004,7 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
             \\            __lumenRaceBeginWrite(&self.__writing);
             \\            defer __lumenRaceEndWrite(&self.__writing);
             \\            self.items_.clearRetainingCapacity();
+            \\            self.index_.clear();
             \\        }
             \\        fn values(self: *Self) []const T { __lumenRaceCheck(&self.__writing); return self.items_.items; }
             \\        fn keys(self: *Self) []const T { __lumenRaceCheck(&self.__writing); return self.items_.items; }
@@ -1185,6 +1283,9 @@ pub fn compileToZigWithOptions(arena: std.mem.Allocator, source: []const u8, fil
         }
         if (program.needs_worker) {
             try out.appendSlice(arena, "    __workerInit();\n");
+        }
+        if (program.needs_worker_map) {
+            try out.appendSlice(arena, "    __wpool_threads_env = __init.environ_map.get(\"LUMEN_THREADS\");\n");
         }
     } else {
         try out.appendSlice(arena, "pub fn main() void {\n");

@@ -1,0 +1,41 @@
+{
+  "feature": "512-worker-map",
+  "cases": [
+    {
+      "id": "workermap.valid.map",
+      "source": "../examples/valid/map.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "[3, 6, 9, 6, 9, 12, 9, 12, 15, 12]\n[0, 1, 4, 9, 16]\n0\n['n0', 'n1', 'n2', 'n3']\n2999997\n[4, 4, 4]" }
+    },
+    {
+      "id": "workermap.valid.dot-rows",
+      "source": "../examples/valid/dot-rows.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "64 510 510.25 true" }
+    },
+    {
+      "id": "workermap.invalid.captures-map",
+      "source": "../examples/invalid/captures-map.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "E_WORKER_CAPTURE" }
+    },
+    {
+      "id": "workermap.invalid.captures-object",
+      "source": "../examples/invalid/captures-object.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "E_WORKER_CAPTURE" }
+    },
+    {
+      "id": "workermap.invalid.function-variable",
+      "source": "../examples/invalid/function-variable.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "E_WORKER_CAPTURE" }
+    },
+    {
+      "id": "workermap.invalid.string-index",
+      "source": "../examples/invalid/string-index.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "E_TYPE_MISMATCH" }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "feature": "513-switch-case-bodies",
+  "cases": [
+    {
+      "id": "switch.valid.accumulate-in-case",
+      "source": "../examples/valid/accumulate-in-case.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "9999950000 400000\ntrue" }
+    },
+    {
+      "id": "switch.valid.break-in-braced-case",
+      "source": "../examples/valid/break-in-braced-case.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "1 2" }
+    }
+  ]
+}

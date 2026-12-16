@@ -2442,6 +2442,32 @@ async function main(): Promise&lt;void&gt; {
     and remain a real, silent data race.</p>
   </div>
 
+  <div class="api" id="worker-map">
+    <h5><code>Worker.map(n, fn)</code></h5>
+    <p class="sub"><code>(int, (i: int) =&gt; T) → T[]</code>, <code>T</code> one
+    of <code>int</code> | <code>number</code> | <code>boolean</code> |
+    <code>string</code> &mdash; returns <code>[fn(0), ..., fn(n - 1)]</code> in
+    index order, with the calls spread over every core. Synchronous: it returns
+    when all of them are done. The threads are started on the first call and
+    reused, so a short loop body is worth splitting; <code>Worker.run</code>
+    starts a new thread each time.</p>
+<pre><code class="lumen">const w = Float32Array.from(weights); // rows x cols
+const x = Float32Array.from(input);
+const out = Worker.map(rows, (r: int) =&gt; Math.dot(w.subarray(r * cols, r * cols + cols), x));</code></pre>
+    <p class="sub"><code>fn</code> is an arrow or a top-level function. An
+    arrow may capture only values nothing can change while it runs: numbers,
+    strings, booleans, enums, arrays of those (arrays are immutable),
+    <code>Float32Array</code>, and tuples of those. Capturing a record, a class
+    instance, <code>this</code>, a <code>Map</code>, <code>Set</code> or
+    <code>Buffer</code>, or passing a function held in a variable, is
+    <code>E_WORKER_CAPTURE</code>. A top-level function called from the
+    callback can still change module-level state; that is not checked.</p>
+    <p class="sub"><code>LUMEN_THREADS=k</code> sets the number of threads, the
+    calling thread included; <code>LUMEN_THREADS=1</code> runs everything on
+    the calling thread. A <code>throw</code> that escapes the callback ends the
+    program, as it does from an <code>Array.map</code> callback.</p>
+  </div>
+
   <h3 id="planned">Planned</h3>
   <p class="sub">What is next for each module, and why it is not there yet, is on the
   <a href="/roadmap">roadmap</a>.</p>

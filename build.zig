@@ -407,6 +407,26 @@ pub fn build(b: *std.Build) void {
     conformance_cmd_508.addArg("specs/508-math-dot/conformance/manifest.json");
     conformance_cmd_508.addArg("zig-out/bin/lumen");
 
+    const conformance_cmd_509 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_509.step.dependOn(b.getInstallStep());
+    conformance_cmd_509.addArg("specs/509-gc-pointer-free-memory/conformance/manifest.json");
+    conformance_cmd_509.addArg("zig-out/bin/lumen");
+
+    const conformance_cmd_510 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_510.step.dependOn(b.getInstallStep());
+    conformance_cmd_510.addArg("specs/510-map-set-hash-index/conformance/manifest.json");
+    conformance_cmd_510.addArg("zig-out/bin/lumen");
+
+    const conformance_cmd_512 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_512.step.dependOn(b.getInstallStep());
+    conformance_cmd_512.addArg("specs/512-worker-map/conformance/manifest.json");
+    conformance_cmd_512.addArg("zig-out/bin/lumen");
+
+    const conformance_cmd_513 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_513.step.dependOn(b.getInstallStep());
+    conformance_cmd_513.addArg("specs/513-switch-case-bodies/conformance/manifest.json");
+    conformance_cmd_513.addArg("zig-out/bin/lumen");
+
     const conformance_step = b.step("conformance", "Run Lumen manifest conformance cases");
     conformance_step.dependOn(&conformance_cmd.step);
     conformance_step.dependOn(&conformance_cmd_482.step);
@@ -467,4 +487,8 @@ pub fn build(b: *std.Build) void {
     conformance_step.dependOn(&conformance_cmd_506.step);
     conformance_step.dependOn(&conformance_cmd_507.step);
     conformance_step.dependOn(&conformance_cmd_508.step);
+    conformance_step.dependOn(&conformance_cmd_509.step);
+    conformance_step.dependOn(&conformance_cmd_510.step);
+    conformance_step.dependOn(&conformance_cmd_512.step);
+    conformance_step.dependOn(&conformance_cmd_513.step);
 }

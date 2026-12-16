@@ -93,7 +93,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         try emitArrayObj(mc, w, arena);
         try w.appendSlice(arena, "; const __cb = ");
         try emitExpr(mc.args[0], w, arena);
-        try w.print(arena, "; const __r = __sa().alloc({s}, __arr.len) catch unreachable; for (__arr, 0..) |__e, __i| {{ __r[__i] = __cb.call(__cb.ctx, __e{s}); }} break :{s} @as([]const {s}, __r); }})", .{ u_zig, idx_arg, lbl, u_zig });
+        try w.print(arena, "; const __r = __allocN({s}, __arr.len) catch unreachable; for (__arr, 0..) |__e, __i| {{ __r[__i] = __cb.call(__cb.ctx, __e{s}); }} break :{s} @as([]const {s}, __r); }})", .{ u_zig, idx_arg, lbl, u_zig });
         return;
     }
 
@@ -103,7 +103,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         const u_zig = try types.zigName(arena, u);
         try w.print(arena, "({s}: {{ const __arr = ", .{lbl});
         try emitArrayObj(mc, w, arena);
-        try w.print(arena, "; var __r: std.ArrayListUnmanaged({s}) = .empty; for (__arr) |__e| {{ __r.appendSlice(__sa(), __e) catch unreachable; }} break :{s} @as([]const {s}, __r.items); }})", .{ u_zig, lbl, u_zig });
+        try w.print(arena, "; var __r: std.ArrayListUnmanaged({s}) = .empty; for (__arr) |__e| {{ __r.appendSlice(__saFor(@TypeOf(__r.items[0])), __e) catch unreachable; }} break :{s} @as([]const {s}, __r.items); }})", .{ u_zig, lbl, u_zig });
         return;
     }
 
@@ -117,7 +117,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         try emitArrayObj(mc, w, arena);
         try w.appendSlice(arena, "; const __cb = ");
         try emitExpr(mc.args[0], w, arena);
-        try w.print(arena, "; var __r: std.ArrayListUnmanaged({s}) = .empty; {s} {{ __r.appendSlice(__sa(), __cb.call(__cb.ctx, __e{s})) catch unreachable; }} break :{s} @as([]const {s}, __r.items); }})", .{ u_zig, loop_hdr, idx_arg, lbl, u_zig });
+        try w.print(arena, "; var __r: std.ArrayListUnmanaged({s}) = .empty; {s} {{ __r.appendSlice(__saFor(@TypeOf(__r.items[0])), __cb.call(__cb.ctx, __e{s})) catch unreachable; }} break :{s} @as([]const {s}, __r.items); }})", .{ u_zig, loop_hdr, idx_arg, lbl, u_zig });
         return;
     }
 
@@ -128,7 +128,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         try emitArrayObj(mc, w, arena);
         try w.appendSlice(arena, "; const __cb = ");
         try emitExpr(mc.args[0], w, arena);
-        try w.print(arena, "; var __r: std.ArrayListUnmanaged({s}) = .empty; {s} {{ if (__cb.call(__cb.ctx, __e{s})) __r.append(__sa(), __e) catch unreachable; }} break :{s} @as([]const {s}, __r.items); }})", .{ elem_zig, loop_hdr, idx_arg, lbl, elem_zig });
+        try w.print(arena, "; var __r: std.ArrayListUnmanaged({s}) = .empty; {s} {{ if (__cb.call(__cb.ctx, __e{s})) __r.append(__saFor(@TypeOf(__r.items[0])), __e) catch unreachable; }} break :{s} @as([]const {s}, __r.items); }})", .{ elem_zig, loop_hdr, idx_arg, lbl, elem_zig });
         return;
     }
 
@@ -319,7 +319,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         try w.appendSlice(arena, "; const __ct: isize = if (__t0 < 0) (if (__len + __t0 < 0) 0 else __len + __t0) else (if (__t0 > __len) __len else __t0); ");
         try w.appendSlice(arena, "const __cs: isize = if (__s0 < 0) (if (__len + __s0 < 0) 0 else __len + __s0) else (if (__s0 > __len) __len else __s0); ");
         try w.appendSlice(arena, "const __ce: isize = if (__e0 < 0) (if (__len + __e0 < 0) 0 else __len + __e0) else (if (__e0 > __len) __len else __e0); ");
-        try w.print(arena, "const __r = __sa().alloc({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); ", .{elem_zig});
+        try w.print(arena, "const __r = __allocN({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); ", .{elem_zig});
         try w.appendSlice(arena, "const __cnt0: isize = __ce - __cs; const __cnt1: isize = __len - __ct; const __cnt: isize = if (__cnt0 < __cnt1) __cnt0 else __cnt1; ");
         try w.appendSlice(arena, "var __j: isize = 0; while (__j < __cnt) : (__j += 1) { __r[@intCast(__ct + __j)] = __arr[@intCast(__cs + __j)]; } ");
         try w.print(arena, "break :{s} @as([]const {s}, __r); }})", .{ lbl, elem_zig });
@@ -347,7 +347,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         }
         try w.appendSlice(arena, "; const __cs0: isize = if (__a < 0) __len + __a else __a; const __cs: isize = if (__cs0 < 0) 0 else if (__cs0 > __len) __len else __cs0; ");
         try w.appendSlice(arena, "const __ce0: isize = if (__b < 0) __len + __b else __b; const __ce: isize = if (__ce0 < 0) 0 else if (__ce0 > __len) __len else __ce0; ");
-        try w.print(arena, "const __r = __sa().alloc({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); ", .{elem_zig});
+        try w.print(arena, "const __r = __allocN({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); ", .{elem_zig});
         try w.appendSlice(arena, "var __k: usize = @intCast(__cs); const __kend: usize = @intCast(if (__ce < __cs) __cs else __ce); while (__k < __kend) : (__k += 1) { __r[__k] = __fv; } ");
         try w.print(arena, "break :{s} @as([]const {s}, __r); }})", .{ lbl, elem_zig });
         return;
@@ -358,7 +358,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         try emitArrayObj(mc, w, arena);
         try w.appendSlice(arena, "; const __len: isize = @intCast(__arr.len); const __i0: isize = @intCast(");
         try emitExpr(mc.args[0], w, arena);
-        try w.print(arena, "); const __j: isize = if (__i0 < 0) __len + __i0 else __i0; const __r = __sa().alloc({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); if (__j >= 0 and __j < __len) {{ __r[@intCast(__j)] = ", .{elem_zig});
+        try w.print(arena, "); const __j: isize = if (__i0 < 0) __len + __i0 else __i0; const __r = __allocN({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); if (__j >= 0 and __j < __len) {{ __r[@intCast(__j)] = ", .{elem_zig});
         try emitExpr(mc.args[1], w, arena);
         try w.print(arena, "; }} break :{s} @as([]const {s}, __r); }})", .{ lbl, elem_zig });
         return;
@@ -366,7 +366,7 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
 
     if (eq(u8, name, "concat")) {
         // Variadic: concatenate the receiver and every argument array.
-        try w.print(arena, "({s}: {{ break :{s} @as([]const {s}, std.mem.concat(__sa(), {s}, &.{{ ", .{ lbl, lbl, elem_zig, elem_zig });
+        try w.print(arena, "({s}: {{ break :{s} @as([]const {s}, std.mem.concat(__saFor({s}), {s}, &.{{ ", .{ lbl, lbl, elem_zig, elem_zig, elem_zig });
         try emitArrayObj(mc, w, arena);
         for (mc.args) |arg| {
             try w.appendSlice(arena, ", ");
@@ -385,19 +385,19 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
                 "std.mem.order(u8, __a, __b) == .lt"
             else
                 "__a < __b";
-            try w.print(arena, "; const __r = __sa().alloc({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); std.mem.sort({s}, __r, {{}}, struct {{ fn __lt(_: void, __a: {s}, __b: {s}) bool {{ return {s}; }} }}.__lt); break :{s} @as([]const {s}, __r); }})", .{ elem_zig, elem_zig, elem_zig, elem_zig, less, lbl, elem_zig });
+            try w.print(arena, "; const __r = __allocN({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); std.mem.sort({s}, __r, {{}}, struct {{ fn __lt(_: void, __a: {s}, __b: {s}) bool {{ return {s}; }} }}.__lt); break :{s} @as([]const {s}, __r); }})", .{ elem_zig, elem_zig, elem_zig, elem_zig, less, lbl, elem_zig });
             return;
         }
         try w.appendSlice(arena, "; const __cb = ");
         try emitExpr(mc.args[0], w, arena);
-        try w.print(arena, "; const __r = __sa().alloc({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); std.mem.sort({s}, __r, __cb, struct {{ fn __lt(__c: @TypeOf(__cb), __a: {s}, __b: {s}) bool {{ return __c.call(__c.ctx, __a, __b) < 0; }} }}.__lt); break :{s} @as([]const {s}, __r); }})", .{ elem_zig, elem_zig, elem_zig, elem_zig, lbl, elem_zig });
+        try w.print(arena, "; const __r = __allocN({s}, __arr.len) catch unreachable; @memcpy(__r, __arr); std.mem.sort({s}, __r, __cb, struct {{ fn __lt(__c: @TypeOf(__cb), __a: {s}, __b: {s}) bool {{ return __c.call(__c.ctx, __a, __b) < 0; }} }}.__lt); break :{s} @as([]const {s}, __r); }})", .{ elem_zig, elem_zig, elem_zig, elem_zig, lbl, elem_zig });
         return;
     }
 
     if (eq(u8, name, "reverse") or eq(u8, name, "toReversed")) {
         try w.print(arena, "({s}: {{ const __arr = ", .{lbl});
         try emitArrayObj(mc, w, arena);
-        try w.print(arena, "; const __r = __sa().alloc({s}, __arr.len) catch unreachable; for (__arr, 0..) |__e, __i| {{ __r[__arr.len - 1 - __i] = __e; }} break :{s} @as([]const {s}, __r); }})", .{ elem_zig, lbl, elem_zig });
+        try w.print(arena, "; const __r = __allocN({s}, __arr.len) catch unreachable; for (__arr, 0..) |__e, __i| {{ __r[__arr.len - 1 - __i] = __e; }} break :{s} @as([]const {s}, __r); }})", .{ elem_zig, lbl, elem_zig });
         return;
     }
 
@@ -441,8 +441,8 @@ pub fn emitArrayMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.m
         } else {
             try w.appendSlice(arena, "\",\"");
         }
-        try w.appendSlice(arena, "; var __buf: std.ArrayListUnmanaged(u8) = .empty; for (__arr, 0..) |__e, __i| { if (__i > 0) __buf.appendSlice(__sa(), __sep) catch unreachable; ");
-        try w.print(arena, "__buf.appendSlice(__sa(), std.fmt.allocPrint(__sa(), \"{s}\", .{{__e}}) catch unreachable) catch unreachable; }} break :{s} @as([]const u8, __buf.items); }})", .{ spec, lbl });
+        try w.appendSlice(arena, "; var __buf: std.ArrayListUnmanaged(u8) = .empty; for (__arr, 0..) |__e, __i| { if (__i > 0) __buf.appendSlice(__saAtomic(), __sep) catch unreachable; ");
+        try w.print(arena, "__buf.appendSlice(__saAtomic(), std.fmt.allocPrint(__saAtomic(), \"{s}\", .{{__e}}) catch unreachable) catch unreachable; }} break :{s} @as([]const u8, __buf.items); }})", .{ spec, lbl });
         return;
     }
 
@@ -522,9 +522,9 @@ pub fn emitStringMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.
     }
 
     if (eq(u8, name, "concat")) {
-        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; __buf.appendSlice(__sa(), __s) catch unreachable; ");
+        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; __buf.appendSlice(__saAtomic(), __s) catch unreachable; ");
         for (mc.args) |arg| {
-            try w.appendSlice(arena, "__buf.appendSlice(__sa(), ");
+            try w.appendSlice(arena, "__buf.appendSlice(__saAtomic(), ");
             try emitExpr(arg, w, arena);
             try w.appendSlice(arena, ") catch unreachable; ");
         }
@@ -649,12 +649,12 @@ pub fn emitStringMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.
     }
 
     if (eq(u8, name, "toUpperCase")) {
-        try w.print(arena, "const __r = __sa().alloc(u8, __s.len) catch unreachable; for (__s, 0..) |__c, __i| {{ __r[__i] = std.ascii.toUpper(__c); }} break :{s} @as([]const u8, __r); }})", .{lbl});
+        try w.print(arena, "const __r = __saAtomic().alloc(u8, __s.len) catch unreachable; for (__s, 0..) |__c, __i| {{ __r[__i] = std.ascii.toUpper(__c); }} break :{s} @as([]const u8, __r); }})", .{lbl});
         return;
     }
 
     if (eq(u8, name, "toLowerCase")) {
-        try w.print(arena, "const __r = __sa().alloc(u8, __s.len) catch unreachable; for (__s, 0..) |__c, __i| {{ __r[__i] = std.ascii.toLower(__c); }} break :{s} @as([]const u8, __r); }})", .{lbl});
+        try w.print(arena, "const __r = __saAtomic().alloc(u8, __s.len) catch unreachable; for (__s, 0..) |__c, __i| {{ __r[__i] = std.ascii.toLower(__c); }} break :{s} @as([]const u8, __r); }})", .{lbl});
         return;
     }
 
@@ -676,7 +676,7 @@ pub fn emitStringMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.
     if (eq(u8, name, "repeat")) {
         try A.idx("__n", mc.args[0], w, arena);
         try w.appendSlice(arena, "const __count: usize = if (__n < 0) 0 else @intCast(__n); ");
-        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; var __k: usize = 0; while (__k < __count) : (__k += 1) { __buf.appendSlice(__sa(), __s) catch unreachable; } ");
+        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; var __k: usize = 0; while (__k < __count) : (__k += 1) { __buf.appendSlice(__saAtomic(), __s) catch unreachable; } ");
         try w.print(arena, "break :{s} @as([]const u8, __buf.items); }})", .{lbl});
         return;
     }
@@ -690,8 +690,8 @@ pub fn emitStringMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.
             try w.appendSlice(arena, "\" \"");
         }
         try w.appendSlice(arena, "; const __goal: usize = if (__target < 0) 0 else @intCast(__target); ");
-        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; if (__goal > __s.len and __pad.len > 0) { var __need: usize = __goal - __s.len; while (__need > 0) { const __take = if (__need < __pad.len) __need else __pad.len; __buf.appendSlice(__sa(), __pad[0..__take]) catch unreachable; __need -= __take; } } ");
-        try w.appendSlice(arena, "__buf.appendSlice(__sa(), __s) catch unreachable; ");
+        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; if (__goal > __s.len and __pad.len > 0) { var __need: usize = __goal - __s.len; while (__need > 0) { const __take = if (__need < __pad.len) __need else __pad.len; __buf.appendSlice(__saAtomic(), __pad[0..__take]) catch unreachable; __need -= __take; } } ");
+        try w.appendSlice(arena, "__buf.appendSlice(__saAtomic(), __s) catch unreachable; ");
         try w.print(arena, "break :{s} @as([]const u8, __buf.items); }})", .{lbl});
         return;
     }
@@ -705,8 +705,8 @@ pub fn emitStringMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.
             try w.appendSlice(arena, "\" \"");
         }
         try w.appendSlice(arena, "; const __goal: usize = if (__target < 0) 0 else @intCast(__target); ");
-        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; __buf.appendSlice(__sa(), __s) catch unreachable; ");
-        try w.appendSlice(arena, "if (__goal > __s.len and __pad.len > 0) { var __need: usize = __goal - __s.len; while (__need > 0) { const __take = if (__need < __pad.len) __need else __pad.len; __buf.appendSlice(__sa(), __pad[0..__take]) catch unreachable; __need -= __take; } } ");
+        try w.appendSlice(arena, "var __buf: std.ArrayListUnmanaged(u8) = .empty; __buf.appendSlice(__saAtomic(), __s) catch unreachable; ");
+        try w.appendSlice(arena, "if (__goal > __s.len and __pad.len > 0) { var __need: usize = __goal - __s.len; while (__need > 0) { const __take = if (__need < __pad.len) __need else __pad.len; __buf.appendSlice(__saAtomic(), __pad[0..__take]) catch unreachable; __need -= __take; } } ");
         try w.print(arena, "break :{s} @as([]const u8, __buf.items); }})", .{lbl});
         return;
     }
@@ -716,7 +716,7 @@ pub fn emitStringMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.
         try emitExpr(mc.args[0], w, arena);
         try w.appendSlice(arena, "; const __to: []const u8 = ");
         try emitExpr(mc.args[1], w, arena);
-        try w.appendSlice(arena, "; var __buf: std.ArrayListUnmanaged(u8) = .empty; if (__from.len > 0) { if (std.mem.indexOf(u8, __s, __from)) |__p| { __buf.appendSlice(__sa(), __s[0..__p]) catch unreachable; __buf.appendSlice(__sa(), __to) catch unreachable; __buf.appendSlice(__sa(), __s[__p + __from.len ..]) catch unreachable; } else { __buf.appendSlice(__sa(), __s) catch unreachable; } } else { __buf.appendSlice(__sa(), __s) catch unreachable; } ");
+        try w.appendSlice(arena, "; var __buf: std.ArrayListUnmanaged(u8) = .empty; if (__from.len > 0) { if (std.mem.indexOf(u8, __s, __from)) |__p| { __buf.appendSlice(__saAtomic(), __s[0..__p]) catch unreachable; __buf.appendSlice(__saAtomic(), __to) catch unreachable; __buf.appendSlice(__saAtomic(), __s[__p + __from.len ..]) catch unreachable; } else { __buf.appendSlice(__saAtomic(), __s) catch unreachable; } } else { __buf.appendSlice(__saAtomic(), __s) catch unreachable; } ");
         try w.print(arena, "break :{s} @as([]const u8, __buf.items); }})", .{lbl});
         return;
     }
@@ -726,7 +726,7 @@ pub fn emitStringMethod(mc: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.
         try emitExpr(mc.args[0], w, arena);
         try w.appendSlice(arena, "; const __to: []const u8 = ");
         try emitExpr(mc.args[1], w, arena);
-        try w.appendSlice(arena, "; var __buf: std.ArrayListUnmanaged(u8) = .empty; if (__from.len > 0) { var __rest: []const u8 = __s; while (std.mem.indexOf(u8, __rest, __from)) |__p| { __buf.appendSlice(__sa(), __rest[0..__p]) catch unreachable; __buf.appendSlice(__sa(), __to) catch unreachable; __rest = __rest[__p + __from.len ..]; } __buf.appendSlice(__sa(), __rest) catch unreachable; } else { __buf.appendSlice(__sa(), __s) catch unreachable; } ");
+        try w.appendSlice(arena, "; var __buf: std.ArrayListUnmanaged(u8) = .empty; if (__from.len > 0) { var __rest: []const u8 = __s; while (std.mem.indexOf(u8, __rest, __from)) |__p| { __buf.appendSlice(__saAtomic(), __rest[0..__p]) catch unreachable; __buf.appendSlice(__saAtomic(), __to) catch unreachable; __rest = __rest[__p + __from.len ..]; } __buf.appendSlice(__saAtomic(), __rest) catch unreachable; } else { __buf.appendSlice(__saAtomic(), __s) catch unreachable; } ");
         try w.print(arena, "break :{s} @as([]const u8, __buf.items); }})", .{lbl});
         return;
     }

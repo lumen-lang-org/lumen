@@ -329,7 +329,7 @@ pub fn emitStaticCall(cl: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.me
         const ts = em.TempScope.open(w, arena);
         defer ts.close();
         const fcc_lbl = try std.fmt.allocPrint(arena, "__fcc{d}", .{ts.seq});
-        try w.print(arena, "({s}: {{ const __b = __sa().alloc(u8, {d}) catch unreachable; ", .{ fcc_lbl, cl.args.len });
+        try w.print(arena, "({s}: {{ const __b = __saAtomic().alloc(u8, {d}) catch unreachable; ", .{ fcc_lbl, cl.args.len });
         for (cl.args, 0..) |arg, i| {
             try w.print(arena, "__b[{d}] = @intCast((", .{i});
             try em.emitExpr(arg, w, arena);
@@ -349,7 +349,7 @@ pub fn emitStaticCall(cl: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.me
         try em.emitExpr(cl.from_length.?, w, arena);
         try w.appendSlice(arena, "); const __cb = ");
         try em.emitExpr(cl.args[1], w, arena);
-        try w.print(arena, "; const __r = __sa().alloc({s}, __n) catch unreachable; for (0..__n) |__i| {{ __r[__i] = __cb.call(__cb.ctx, @as(i32, 0){s}); }} break :__afl{d} @as([]const {s}, __r); }})", .{ rz, idx_arg, s, rz });
+        try w.print(arena, "; const __r = __allocN({s}, __n) catch unreachable; for (0..__n) |__i| {{ __r[__i] = __cb.call(__cb.ctx, @as(i32, 0){s}); }} break :__afl{d} @as([]const {s}, __r); }})", .{ rz, idx_arg, s, rz });
     } else if (std.mem.eql(u8, cl.namespace, "Array") and std.mem.eql(u8, cl.name, "from") and cl.args.len == 2) {
         // Array.from(src, cb): build the source slice, then map each
         // element through the closure into the result array.
@@ -378,7 +378,7 @@ pub fn emitStaticCall(cl: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.me
         }
         try w.appendSlice(arena, "; const __cb = ");
         try em.emitExpr(cl.args[1], w, arena);
-        try w.print(arena, "; const __r = __sa().alloc({s}, __src.len) catch unreachable; for (__src, 0..) |__e, __i| {{ __r[__i] = __cb.call(__cb.ctx, __e{s}); }} break :__afm{d} @as([]const {s}, __r); }})", .{ rz, idx_arg, s, rz });
+        try w.print(arena, "; const __r = __allocN({s}, __src.len) catch unreachable; for (__src, 0..) |__e, __i| {{ __r[__i] = __cb.call(__cb.ctx, __e{s}); }} break :__afm{d} @as([]const {s}, __r); }})", .{ rz, idx_arg, s, rz });
     } else if (std.mem.eql(u8, cl.namespace, "Array") and std.mem.eql(u8, cl.name, "from")) {
         const src = cl.checked_arg_type orelse return error.ParseError;
         const ts = em.TempScope.open(w, arena);
@@ -394,13 +394,13 @@ pub fn emitStaticCall(cl: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.me
             const ez = try types.zigName(arena, src.set_type.*);
             try w.print(arena, "(__afr{d}: {{ const __a = (", .{s});
             try em.emitExpr(cl.args[0], w, arena);
-            try w.print(arena, ").values(); const __r = __sa().alloc({s}, __a.len) catch unreachable; @memcpy(__r, __a); break :__afr{d} @as([]const {s}, __r); }})", .{ ez, s, ez });
+            try w.print(arena, ").values(); const __r = __allocN({s}, __a.len) catch unreachable; @memcpy(__r, __a); break :__afr{d} @as([]const {s}, __r); }})", .{ ez, s, ez });
         } else {
             // Array -> shallow copy.
             const ez = try types.zigName(arena, types.arrayElem(src) orelse return error.ParseError);
             try w.print(arena, "(__afr{d}: {{ const __a = ", .{s});
             try em.emitExpr(cl.args[0], w, arena);
-            try w.print(arena, "; const __r = __sa().alloc({s}, __a.len) catch unreachable; @memcpy(__r, __a); break :__afr{d} @as([]const {s}, __r); }})", .{ ez, s, ez });
+            try w.print(arena, "; const __r = __allocN({s}, __a.len) catch unreachable; @memcpy(__r, __a); break :__afr{d} @as([]const {s}, __r); }})", .{ ez, s, ez });
         }
     } else if (std.mem.eql(u8, cl.namespace, "Array") and std.mem.eql(u8, cl.name, "of")) {
         // Heap-allocate an array from the arguments (avoids returning a
@@ -410,7 +410,7 @@ pub fn emitStaticCall(cl: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.me
         const ts = em.TempScope.open(w, arena);
         defer ts.close();
         const s = ts.seq;
-        try w.print(arena, "(__aof{d}: {{ const __r = __sa().alloc({s}, {d}) catch unreachable; ", .{ s, ez, cl.args.len });
+        try w.print(arena, "(__aof{d}: {{ const __r = __allocN({s}, {d}) catch unreachable; ", .{ s, ez, cl.args.len });
         for (cl.args, 0..) |arg, i| {
             try w.print(arena, "__r[{d}] = ", .{i});
             try em.emitExpr(arg, w, arena);
@@ -1199,13 +1199,21 @@ pub fn emitStaticCall(cl: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.me
         const ts = em.TempScope.open(w, arena);
         defer ts.close();
         const seq = ts.seq;
-        try w.print(arena, "(__pa{d}: {{ const __r = __sa().alloc({s}, {d}) catch unreachable; ", .{ seq, elem_zig, items.len });
+        try w.print(arena, "(__pa{d}: {{ const __r = __allocN({s}, {d}) catch unreachable; ", .{ seq, elem_zig, items.len });
         for (items, 0..) |it, i| {
             try w.print(arena, "__r[{d}] = (", .{i});
             try em.emitExpr(it, w, arena);
             try w.appendSlice(arena, ").await_(); ");
         }
         try w.print(arena, "break :__pa{d} __promiseResolved([]const {s}, @as([]const {s}, __r)); }})", .{ seq, elem_zig, elem_zig });
+    } else if (std.mem.eql(u8, cl.namespace, "Worker") and std.mem.eql(u8, cl.name, "map")) {
+        // Worker.map(n, fn) -> fn(0..n-1) on the helper pool (spec 512).
+        const inner = cl.checked_arg_type orelse return error.ParseError;
+        try w.print(arena, "__workerMap({s}, ", .{try types.zigName(arena, inner)});
+        try em.emitExpr(cl.args[0], w, arena);
+        try w.appendSlice(arena, ", ");
+        try em.emitExpr(cl.args[1], w, arena);
+        try w.append(arena, ')');
     } else if (std.mem.eql(u8, cl.namespace, "Worker") and std.mem.eql(u8, cl.name, "run")) {
         // Worker.run(fn) -> spawn fn on a real detached std.Thread,
         // resolving a Promise<T> on the main thread once it finishes.

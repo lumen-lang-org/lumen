@@ -628,6 +628,9 @@ pub const Program = struct {
     // call, bridged back to the main thread via its own xev.Async + queue
     // (independent of needs_thread_pool_fs, which is fs's own ThreadPool).
     needs_worker: bool = false,
+    // Worker.map(n, fn) -> T[] (spec 512): a persistent pool of helper
+    // threads, one fewer than the CPU count, that splits 0..n between them.
+    needs_worker_map: bool = false,
 };
 
 pub const Expr = union(enum) {
@@ -679,7 +682,7 @@ pub const FieldBuiltin = enum {
 
 /// A variable captured by a closure: stored by its outer emit-name in a heap
 /// environment struct.
-pub const Capture = struct { emit_name: []const u8, ty: types.Type, is_this: bool = false };
+pub const Capture = struct { emit_name: []const u8, ty: types.Type, is_this: bool = false, name: []const u8 = "" };
 
 /// Arrow function expression `(x: T) => expr` (V1: typed params, expression
 /// body; may capture enclosing locals by value into a heap environment).

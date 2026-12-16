@@ -1,0 +1,11 @@
+{
+  "feature": "509-gc-pointer-free-memory",
+  "cases": [
+    {
+      "id": "gc.valid.pointer-free-churn",
+      "source": "../examples/valid/churn.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "20000 20000 20000 true\nitem-0,item-1000,item-2000,item-3000,item-4000,item-5000,item-6000,item-7000,item-8000,item-9000,item-10000,item-11000,item-12000,item-13000,item-14000,item-15000,item-16000,item-17000,item-18000,item-19000,\n14" }
+    }
+  ]
+}

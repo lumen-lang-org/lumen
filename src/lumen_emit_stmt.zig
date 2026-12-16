@@ -107,14 +107,14 @@ fn emitArrayLogString(value: *ast.Expr, elem: types.Type, body: *std.ArrayListUn
 /// `[]const u8` and `break :__la{n}`s with the result. Callers open the
 /// `(__la{n}: { ... })` block around this.
 fn emitArrayToStringTail(elem: types.Type, n: u64, body: *std.ArrayListUnmanaged(u8), arena: std.mem.Allocator) CompileError!void {
-    try body.appendSlice(arena, "var __lb: std.ArrayListUnmanaged(u8) = .empty; __lb.append(__sa(), '[') catch unreachable; for (__arr, 0..) |__le, __li| { if (__li > 0) __lb.appendSlice(__sa(), \", \") catch unreachable; ");
+    try body.appendSlice(arena, "var __lb: std.ArrayListUnmanaged(u8) = .empty; __lb.append(__saAtomic(), '[') catch unreachable; for (__arr, 0..) |__le, __li| { if (__li > 0) __lb.appendSlice(__saAtomic(), \", \") catch unreachable; ");
     if (types.isStringLike(elem)) {
-        try body.appendSlice(arena, "__lb.append(__sa(), '\\'') catch unreachable; __lb.appendSlice(__sa(), __le) catch unreachable; __lb.append(__sa(), '\\'') catch unreachable;");
+        try body.appendSlice(arena, "__lb.append(__saAtomic(), '\\'') catch unreachable; __lb.appendSlice(__saAtomic(), __le) catch unreachable; __lb.append(__saAtomic(), '\\'') catch unreachable;");
     } else {
         const spec = if (elem == .bool) "{}" else "{d}";
-        try body.print(arena, "__lb.appendSlice(__sa(), std.fmt.allocPrint(__sa(), \"{s}\", .{{__le}}) catch unreachable) catch unreachable;", .{spec});
+        try body.print(arena, "__lb.appendSlice(__saAtomic(), std.fmt.allocPrint(__sa(), \"{s}\", .{{__le}}) catch unreachable) catch unreachable;", .{spec});
     }
-    try body.print(arena, " }} __lb.append(__sa(), ']') catch unreachable; break :__la{d} @as([]const u8, __lb.items);", .{n});
+    try body.print(arena, " }} __lb.append(__saAtomic(), ']') catch unreachable; break :__la{d} @as([]const u8, __lb.items);", .{n});
 }
 
 /// Is this a `T[] | null` optional whose payload is an array we render
@@ -218,7 +218,7 @@ fn emitCompoundRhs(op: []const u8, name: []const u8, value: *ast.Expr, checked_t
         }
     } else if (op[0] == '+' and checked_type != null and checked_type.? == .string) {
         // String `s += x` concatenates, like `s = s + x`.
-        try body.print(arena, "(std.mem.concat(__sa(), u8, &.{{ {s}, ", .{name});
+        try body.print(arena, "(std.mem.concat(__saAtomic(), u8, &.{{ {s}, ", .{name});
         try emitExpr(value, body, arena);
         try body.appendSlice(arena, " }) catch std.process.exit(1))");
     } else {
@@ -230,7 +230,7 @@ fn emitCompoundRhs(op: []const u8, name: []const u8, value: *ast.Expr, checked_t
 }
 
 /// Whether a switch case/default body contains a `break` that targets the switch
-/// itself. Descends through `if`/`try`/`defer` blocks but not into nested loops
+/// itself. Descends through `if`/`try`/`defer`/`{}` blocks but not into nested loops
 /// or switches, whose own `break` binds to that inner construct.
 pub fn bodyHasSwitchBreak(body: []const Stmt) bool {
     for (body) |*s| {
@@ -246,6 +246,9 @@ pub fn bodyHasSwitchBreak(body: []const Stmt) bool {
                 if (t.finally_body) |fb| if (bodyHasSwitchBreak(fb)) return true;
             },
             .defer_stmt => |d| if (bodyHasSwitchBreak(d.body)) return true,
+            // `case "a": { ...; break; }` -- a braced case body is a block, and
+            // its `break` still targets the switch.
+            .block_stmt => |b| if (bodyHasSwitchBreak(b.body)) return true,
             else => {},
         }
     }
@@ -683,11 +686,11 @@ pub fn emitStmtWithThrow(stmt: *const Stmt, decls: *std.ArrayListUnmanaged(u8), 
                 const items = assignment.value.array.items;
                 for (items[1..]) |it| {
                     if (it.* == .spread) {
-                        try body.print(arena, "    {s}.appendSlice(__sa(), ", .{vname});
+                        try body.print(arena, "    {s}.appendSlice(__saFor(@TypeOf({s}.items[0])), ", .{ vname, vname });
                         try emitExpr(it.spread, body, arena);
                         try body.appendSlice(arena, ") catch std.process.exit(1);\n");
                     } else {
-                        try body.print(arena, "    {s}.append(__sa(), ", .{vname});
+                        try body.print(arena, "    {s}.append(__saFor(@TypeOf({s}.items[0])), ", .{ vname, vname });
                         try emitExpr(it, body, arena);
                         try body.appendSlice(arena, ") catch std.process.exit(1);\n");
                     }
@@ -711,7 +714,7 @@ pub fn emitStmtWithThrow(stmt: *const Stmt, decls: *std.ArrayListUnmanaged(u8), 
                             }
                             try body.appendSlice(arena, ");\n");
                         } else {
-                            try body.print(arena, "    {s}.appendSlice(__sa(), ", .{vname});
+                            try body.print(arena, "    {s}.appendSlice(__saAtomic(), ", .{vname});
                             try emitExpr(p, body, arena);
                             try body.appendSlice(arena, ") catch std.process.exit(1);\n");
                         }
@@ -1014,7 +1017,7 @@ pub fn emitStmtWithThrow(stmt: *const Stmt, decls: *std.ArrayListUnmanaged(u8), 
                     if (v.* == .var_ref and v.var_ref.is_accumulator and std.mem.eql(u8, v.var_ref.emit_name orelse v.var_ref.name, dest)) {
                         try body.appendSlice(arena, "    return;\n");
                     } else {
-                        try body.print(arena, "    {s}.appendSlice(__sa(), ", .{dest});
+                        try body.print(arena, "    {s}.appendSlice(__saAtomic(), ", .{dest});
                         try emitExpr(v, body, arena);
                         try body.appendSlice(arena, ") catch std.process.exit(1);\n    return;\n");
                     }

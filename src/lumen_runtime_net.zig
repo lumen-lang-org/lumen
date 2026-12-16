@@ -138,7 +138,7 @@ pub fn emitNetRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)
             \\                // the next call sees a clean end of stream.
             \\                const left = r.buffered();
             \\                if (left.len > 0) {
-            \\                    const line = __sa().dupe(u8, std.mem.trimEnd(u8, left, "\r")) catch "";
+            \\                    const line = __saAtomic().dupe(u8, std.mem.trimEnd(u8, left, "\r")) catch "";
             \\                    r.toss(left.len);
             \\                    return line;
             \\                }
@@ -147,7 +147,7 @@ pub fn emitNetRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)
             \\            self.__release();
             \\            return "";
             \\        };
-            \\        return __sa().dupe(u8, std.mem.trimEnd(u8, raw, "\r\n")) catch "";
+            \\        return __saAtomic().dupe(u8, std.mem.trimEnd(u8, raw, "\r\n")) catch "";
             \\    }
             \\    // Raw counterpart to readLine() above, for bytes that are not
             \\    // line-delimited text -- a binary WebSocket frame past a 101
@@ -190,7 +190,7 @@ pub fn emitNetRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)
             \\        }
             \\        const avail = r.buffered();
             \\        if (avail.len == 0) return "";
-            \\        const out = __sa().dupe(u8, avail) catch "";
+            \\        const out = __saAtomic().dupe(u8, avail) catch "";
             \\        r.toss(avail.len);
             \\        return out;
             \\    }
@@ -309,8 +309,8 @@ pub fn emitNetRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)
             \\    var values: std.ArrayListUnmanaged([]const u8) = .empty;
             \\    var hit = std.http.HeaderIterator.init(response.head.bytes);
             \\    while (hit.next()) |h| {
-            \\        names.append(__sa(), __sa().dupe(u8, h.name) catch unreachable) catch unreachable;
-            \\        values.append(__sa(), __sa().dupe(u8, h.value) catch unreachable) catch unreachable;
+            \\        names.append(__sa(), __saAtomic().dupe(u8, h.name) catch unreachable) catch unreachable;
+            \\        values.append(__sa(), __saAtomic().dupe(u8, h.value) catch unreachable) catch unreachable;
             \\    }
             \\    p.hdr_names = names.items;
             \\    p.hdr_values = values.items;
@@ -424,6 +424,9 @@ pub fn emitNetRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)
             \\        m.values_.items[i] = val;
             \\        return;
             \\    };
+            \\    // Appended past the Map's hash index on purpose: the index is
+            \\    // never built for this map, so every lookup scans, which is right
+            \\    // for a header list and keeps collector memory out of this arena.
             \\    m.keys_.append(alloc, lower) catch return;
             \\    m.values_.append(alloc, val) catch return;
             \\}
@@ -852,9 +855,9 @@ pub fn emitNetRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)
             \\        const p = __sa().create(LumenSocket) catch unreachable;
             \\        p.* = .{ .stream = stream, .io = io };
             \\        if (stream) |s| {
-            \\            const rbuf = __sa().alloc(u8, 65536) catch unreachable;
+            \\            const rbuf = __saAtomic().alloc(u8, 65536) catch unreachable;
             \\            p.reader = s.reader(io, rbuf);
-            \\            const wbuf = __sa().alloc(u8, 65536) catch unreachable;
+            \\            const wbuf = __saAtomic().alloc(u8, 65536) catch unreachable;
             \\            p.writer = s.writer(io, wbuf);
             \\        }
             \\        return p;
@@ -877,7 +880,7 @@ pub fn emitNetRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8)
             \\        // request/response over net -- could not work.
             \\        const n = self.reader.interface.readVec(&data) catch return "";
             \\        if (n == 0) return "";
-            \\        return __sa().dupe(u8, scratch[0..n]) catch "";
+            \\        return __saAtomic().dupe(u8, scratch[0..n]) catch "";
             \\    }
             \\    fn write(self: *LumenSocket, chunk: []const u8) void {
             \\        if (self.stream == null or self.closed) return;

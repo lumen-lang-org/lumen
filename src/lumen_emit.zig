@@ -264,7 +264,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 // Each plain entry becomes a one-element slice; each spread emits
                 // its source slice directly.
                 const ez = try types.zigName(arena, elem);
-                try w.print(arena, "(std.mem.concat(__sa(), {s}, &.{{ ", .{ez});
+                try w.print(arena, "(std.mem.concat(__saFor({s}), {s}, &.{{ ", .{ ez, ez });
                 for (arr.items, 0..) |item, i| {
                     if (i > 0) try w.appendSlice(arena, ", ");
                     if (item.* == .spread) {
@@ -287,7 +287,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 const s = ts.seq;
                 // The temp is seq-suffixed so a nested array literal (`[[1],[2]]`)
                 // doesn't shadow the outer one's `__r` (spec 289).
-                try w.print(arena, "(__arl{d}: {{ const __r{d} = __sa().alloc({s}, {d}) catch unreachable; ", .{ s, s, ez, arr.items.len });
+                try w.print(arena, "(__arl{d}: {{ const __r{d} = __allocN({s}, {d}) catch unreachable; ", .{ s, s, ez, arr.items.len });
                 for (arr.items, 0..) |item, i| {
                     try w.print(arena, "__r{d}[{d}] = ", .{ s, i });
                     try emitExpr(item, w, arena);
@@ -351,7 +351,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 const s = ts.seq;
                 try w.print(arena, "(__sc{d}: {{ const __v = ", .{s});
                 try emitExpr(cl.args[0], w, arena);
-                try w.print(arena, "; break :__sc{d} switch (@typeInfo(@TypeOf(__v))) {{ .bool => std.fmt.allocPrint(__sa(), \"{{}}\", .{{__v}}) catch unreachable, .int, .comptime_int, .float, .comptime_float => std.fmt.allocPrint(__sa(), \"{{d}}\", .{{__v}}) catch unreachable, else => @as([]const u8, __v) }}; }})", .{s});
+                try w.print(arena, "; break :__sc{d} switch (@typeInfo(@TypeOf(__v))) {{ .bool => std.fmt.allocPrint(__saAtomic(), \"{{}}\", .{{__v}}) catch unreachable, .int, .comptime_int, .float, .comptime_float => std.fmt.allocPrint(__saAtomic(), \"{{d}}\", .{{__v}}) catch unreachable, else => @as([]const u8, __v) }}; }})", .{s});
             } else if (std.mem.eql(u8, cl.name, "Number") and cl.is_global_parse) {
                 // number/bool/string -> f64; a string that doesn't parse is NaN.
                 const ts = TempScope.open(w, arena);
@@ -622,7 +622,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
             if (b.op == '+' and b.checked_type != null and b.checked_type.? == .string) {
                 var parts: std.ArrayListUnmanaged(*const Expr) = .empty;
                 try collectStrConcat(e, &parts, arena);
-                try w.appendSlice(arena, "(std.mem.concat(__sa(), u8, &.{ ");
+                try w.appendSlice(arena, "(std.mem.concat(__saAtomic(), u8, &.{ ");
                 for (parts.items, 0..) |p, idx| {
                     if (idx > 0) try w.appendSlice(arena, ", ");
                     try emitExpr(p, w, arena);
@@ -928,7 +928,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 const s = ts.seq;
                 try w.print(arena, "(__sf{d}: {{ const __n: usize = @intCast(", .{s});
                 try emitExpr(n_expr, w, arena);
-                try w.print(arena, "); const __r = __sa().alloc({s}, __n) catch unreachable; @memset(__r, ", .{ez});
+                try w.print(arena, "); const __r = __allocN({s}, __n) catch unreachable; @memset(__r, ", .{ez});
                 try emitExpr(mc.args[0], w, arena);
                 try w.print(arena, "); break :__sf{d} @as([]const {s}, __r); }})", .{ s, ez });
                 return;
@@ -962,7 +962,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
             }
             if (mc.container_type != null and mc.container_type.? == .error_obj) {
                 // e.toString() -> "Error: " ++ message (error_obj is the message).
-                try w.appendSlice(arena, "(std.mem.concat(__sa(), u8, &.{ \"Error: \", ");
+                try w.appendSlice(arena, "(std.mem.concat(__saAtomic(), u8, &.{ \"Error: \", ");
                 try emitExpr(mc.obj, w, arena);
                 try w.appendSlice(arena, " }) catch unreachable)");
             } else if (mc.container_type != null and mc.container_type.? == .regexp) {
@@ -1008,7 +1008,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 const recv_type = mc.array_elem_type orelse return error.ParseError;
                 if (std.mem.eql(u8, mc.name, "toFixed")) {
                     // Format the numeric receiver as f64 with a runtime precision.
-                    try w.appendSlice(arena, "(std.fmt.allocPrint(__sa(), \"{d:.[1]}\", .{ ");
+                    try w.appendSlice(arena, "(std.fmt.allocPrint(__saAtomic(), \"{d:.[1]}\", .{ ");
                     if (recv_type == .f64) {
                         try w.appendSlice(arena, "@as(f64, ");
                         try emitExpr(mc.obj, w, arena);
@@ -1027,7 +1027,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                     const ts = TempScope.open(w, arena);
                     defer ts.close();
                     const s = ts.seq;
-                    try w.print(arena, "(__nte{d}: {{ const __raw = std.fmt.allocPrint(__sa(), ", .{s});
+                    try w.print(arena, "(__nte{d}: {{ const __raw = std.fmt.allocPrint(__saAtomic(), ", .{s});
                     if (mc.args.len == 1) {
                         try w.appendSlice(arena, "\"{e:.[1]}\", .{ ");
                     } else {
@@ -1048,7 +1048,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                         try w.appendSlice(arena, "))");
                     }
                     try w.appendSlice(arena, " }) catch unreachable; ");
-                    try w.appendSlice(arena, "var __ob: std.ArrayListUnmanaged(u8) = .empty; for (__raw, 0..) |__c, __ci| { __ob.append(__sa(), __c) catch unreachable; if (__c == 'e' and __ci + 1 < __raw.len and __raw[__ci + 1] != '-') __ob.append(__sa(), '+') catch unreachable; } ");
+                    try w.appendSlice(arena, "var __ob: std.ArrayListUnmanaged(u8) = .empty; for (__raw, 0..) |__c, __ci| { __ob.append(__saAtomic(), __c) catch unreachable; if (__c == 'e' and __ci + 1 < __raw.len and __raw[__ci + 1] != '-') __ob.append(__saAtomic(), '+') catch unreachable; } ");
                     try w.print(arena, "break :__nte{d} @as([]const u8, __ob.items); }})", .{s});
                 } else if (std.mem.eql(u8, mc.name, "toPrecision")) {
                     // Significant-digit formatting via the __numToPrecision helper.
@@ -1087,10 +1087,10 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                         try emitExpr(mc.obj, w, arena);
                         try w.appendSlice(arena, ")), @as(u8, @intCast(");
                         try emitExpr(mc.args[0], w, arena);
-                        try w.print(arena, ")), .lower, .{{}}); break :__nts{d} @as([]const u8, __sa().dupe(u8, __b[0..__n]) catch unreachable); }})", .{ts.seq});
+                        try w.print(arena, ")), .lower, .{{}}); break :__nts{d} @as([]const u8, __saAtomic().dupe(u8, __b[0..__n]) catch unreachable); }})", .{ts.seq});
                     } else {
                         // Base-10 decimal for any number.
-                        try w.appendSlice(arena, "(std.fmt.allocPrint(__sa(), \"{d}\", .{ ");
+                        try w.appendSlice(arena, "(std.fmt.allocPrint(__saAtomic(), \"{d}\", .{ ");
                         try emitExpr(mc.obj, w, arena);
                         try w.appendSlice(arena, " }) catch unreachable)");
                     }
@@ -1226,7 +1226,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
         },
         .template => |parts| {
             // `a${e}b` -> (std.fmt.allocPrint(page, "a{s}b", .{ e }) catch unreachable)
-            try w.appendSlice(arena, "(std.fmt.allocPrint(__sa(), \"");
+            try w.appendSlice(arena, "(std.fmt.allocPrint(__saAtomic(), \"");
             for (parts) |part| {
                 if (part.text) |t| {
                     try emitTemplateText(t, w, arena);
@@ -1457,7 +1457,7 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 const s = ts.seq;
                 try w.print(arena, "(__i2f{d}: {{ const __src = ", .{s});
                 try emitExpr(c.inner, w, arena);
-                try w.print(arena, "; const __r = __sa().alloc(f64, __src.len) catch unreachable; for (__src, 0..) |__e, __i| {{ __r[__i] = @floatFromInt(__e); }} break :__i2f{d} @as([]const f64, __r); }})", .{s});
+                try w.print(arena, "; const __r = __saAtomic().alloc(f64, __src.len) catch unreachable; for (__src, 0..) |__e, __i| {{ __r[__i] = @floatFromInt(__e); }} break :__i2f{d} @as([]const f64, __r); }})", .{s});
                 return;
             }
             // `expr as T` is a checker-only assertion; the runtime value is the

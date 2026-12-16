@@ -588,6 +588,10 @@ fn accRecurseFns(stmt: *Stmt, params: []const ast.FunctionParam, arena: std.mem.
         },
         .defer_stmt => |*d| try markAccumulators(d.body, params, arena),
         .block_stmt => |*b| try markAccumulators(b.body, params, arena),
+        .switch_stmt => |*sw| {
+            for (sw.cases) |*cse| try markAccumulators(cse.body, params, arena);
+            if (sw.default_body) |db| try markAccumulators(db, params, arena);
+        },
         else => {},
     }
 }

@@ -92,6 +92,13 @@ var g_color: bool = false;
 // LUMEN_NO_GC=1 compiles without the conservative collector (the old
 // grow-only arena), read once in `main` like `g_color`.
 var g_no_gc: bool = false;
+/// Where finished binaries are kept, keyed by everything that decides their
+/// bytes (see `binCacheKey`). Null when there is no home directory or
+/// LUMEN_NO_CACHE is set.
+var g_bin_cache: ?[]const u8 = null;
+/// LUMEN_DEBUG_INFO=1 keeps DWARF and the symbol table in release builds, for
+/// a debugger or a profiler. Off by default: see `strip` in `compileFile`.
+var g_debug_info: bool = false;
 
 /// Merged-source line origins for the file being compiled (import inlining
 /// shifts lines); empty when unavailable. Diagnostics display the origin
@@ -2354,6 +2361,33 @@ fn applyLibxevPatches(
 /// replaced), so this mirrors `fetchWasmLib`'s fetch-and-cache shape rather
 /// than `pkg-config`: a one-time download (gzip+tar extracted via `std.compress
 /// .flate`/`std.tar`) cached by commit, reused on every later compile.
+/// The binary cache key: a hash of the generated source, every backend
+/// argument except the output path, the backend's version, and the libxev
+/// patch revision (its tree is read by path, so its contents are not in the
+/// arguments). Null when the backend's version cannot be read, so nothing is
+/// cached against an unknown toolchain.
+fn binCacheKey(arena: std.mem.Allocator, io: std.Io, argv: []const []const u8, emit: []const u8, zig_src: []const u8) ?[]const u8 {
+    const ver = std.process.run(arena, io, .{ .argv = &.{ "zig", "version" } }) catch return null;
+    switch (ver.term) {
+        .exited => |c| if (c != 0) return null,
+        else => return null,
+    }
+    var h = std.crypto.hash.sha2.Sha256.init(.{});
+    h.update("lumen-bin-cache-1\x00");
+    h.update(ver.stdout);
+    h.update("\x00" ++ LIBXEV_PATCH_REV ++ "\x00");
+    for (argv) |a| {
+        if (a.ptr == emit.ptr) continue;
+        h.update(a);
+        h.update("\x00");
+    }
+    h.update(zig_src);
+    var d: [32]u8 = undefined;
+    h.final(&d);
+    const hex = std.fmt.bytesToHex(d[0..16], .lower);
+    return arena.dupe(u8, &hex) catch null;
+}
+
 fn fetchLibxev(arena: std.mem.Allocator, io: std.Io, err: *std.Io.Writer) ![]const u8 {
     const cache_dir = ".lumen-libxev-" ++ LIBXEV_COMMIT[0..12];
     const root = cache_dir ++ "/src/main.zig";
@@ -3135,6 +3169,13 @@ fn compileFile(arena: std.mem.Allocator, io: std.Io, path: []const u8, mode: Com
         try lead.append(arena, try std.fmt.allocPrint(arena, "-L{s}", .{gc_dir}));
     }
 
+    // Release builds drop debug info. Nothing reads it: a runtime error is
+    // reported by the program's own panic handler, from the line and column
+    // and the call stack the generated code keeps (`__lumenPanic`), never from
+    // DWARF. Generating it was about half of every release compile (hello
+    // world: 13.4 s with it, 7.4 s without) and 90% of the binary's size.
+    if (mode != .debug and !g_debug_info and !wasm) try lead.append(arena, "-fstrip");
+
     switch (action) {
         .build_exe, .build_quiet => if (wasm) {
             try argv.appendSlice(arena, &.{ "zig", "build-exe", gen_path, "-target", "wasm32-wasi", "-O", "ReleaseSmall", emit });
@@ -3210,6 +3251,20 @@ fn compileFile(arena: std.mem.Allocator, io: std.Io, path: []const u8, mode: Com
         }
         return try renderTestResults(arena, err, written, path, zig_src, gen_path, result.stderr, result.term);
     }
+    // Zig does not reuse its own cache when the output path is given, so an
+    // unchanged program went through the whole backend again: 13 s of LLVM
+    // for hello world in ReleaseSafe. The finished binary is kept under a key
+    // made of everything that decides its bytes, and copied out on a match.
+    const cached_bin: ?[]const u8 = if (g_bin_cache) |dir| blk: {
+        const key = binCacheKey(arena, io, argv.items, emit, zig_src) orelse break :blk null;
+        break :blk try std.fmt.allocPrint(arena, "{s}/{s}", .{ dir, key });
+    } else null;
+    if (cached_bin) |cb| {
+        if (std.Io.Dir.cwd().copyFile(cb, std.Io.Dir.cwd(), exe_name, io, .{})) |_| {
+            if (action != .build_quiet) try err.print("compiled {s} -> {s} (cached)\n", .{ path, exe_name });
+            return 0;
+        } else |_| {}
+    }
     const result = std.process.run(arena, io, .{ .argv = argv.items }) catch {
         try err.print("error: could not run the native backend\n", .{});
         return 2;
@@ -3217,6 +3272,9 @@ fn compileFile(arena: std.mem.Allocator, io: std.Io, path: []const u8, mode: Com
     switch (result.term) {
         .exited => |code| {
             if (code == 0) {
+                // A cache that cannot be written only costs the next build
+                // its speed, so a failure here is not reported.
+                if (cached_bin) |cb| std.Io.Dir.cwd().copyFile(exe_name, std.Io.Dir.cwd(), cb, io, .{ .make_path = true }) catch {};
                 // `lumen run` keeps the program's output clean: no compile banner.
                 if (action != .build_quiet) {
                     const elapsed = compile_start.durationTo(std.Io.Clock.Timestamp.now(io, .awake));
@@ -3504,6 +3562,15 @@ pub fn main(init: std.process.Init) !void {
     // Color diagnostics when stderr is a terminal, honoring NO_COLOR.
     g_no_gc = init.environ_map.get("LUMEN_NO_GC") != null;
     g_no_local = init.environ_map.get("LUMEN_NO_LOCAL") != null;
+    g_debug_info = init.environ_map.get("LUMEN_DEBUG_INFO") != null;
+    if (init.environ_map.get("LUMEN_NO_CACHE") == null) {
+        if (init.environ_map.get("XDG_CACHE_HOME")) |x| {
+            if (x.len > 0) g_bin_cache = try std.fmt.allocPrint(arena, "{s}/lumen/bin", .{x});
+        }
+        if (g_bin_cache == null) if (init.environ_map.get("HOME")) |h| {
+            if (h.len > 0) g_bin_cache = try std.fmt.allocPrint(arena, "{s}/.cache/lumen/bin", .{h});
+        };
+    }
     g_explain_imports = init.environ_map.get("LUMEN_EXPLAIN_IMPORTS") != null;
     g_color = blk: {
         if (init.environ_map.get("NO_COLOR") != null) break :blk false;

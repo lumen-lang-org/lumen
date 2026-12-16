@@ -205,7 +205,15 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\    // 506). This was 16 MiB, the compiler's own limit for reading a
             \\    // source file, which kept a program from loading a 60 MB model.
             \\    const read_limit: usize = std.math.maxInt(i32);
+            \\    // The bytes go to pointer-free memory the collector never scans,
+            \\    // and the list starts at the file's size so a large file is not
+            \\    // copied through every doubling (generated code frees nothing,
+            \\    // so each discarded buffer would stay until the next collection).
+            \\    const ba = __saAtomic();
             \\    var list: std.ArrayListUnmanaged(u8) = .empty;
+            \\    if (file.stat(io)) |st| {
+            \\        if (st.size > 0 and st.size <= read_limit) list.ensureTotalCapacityPrecise(ba, @intCast(st.size + 1)) catch {};
+            \\    } else |_| {}
             \\    var chunk: [64 * 1024]u8 = undefined;
             \\    while (true) {
             \\        // readStreaming signals real end-of-file as
@@ -227,17 +235,15 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\            __lumen_throwing = true;
             \\            return error.LumenThrow;
             \\        }
-            \\        list.appendSlice(alloc, chunk[0..n]) catch {
+            \\        list.appendSlice(ba, chunk[0..n]) catch {
             \\            __lumen_err_msg = "cannot read: out of memory";
             \\            __lumen_throwing = true;
             \\            return error.LumenThrow;
             \\        };
             \\    }
-            \\    return list.toOwnedSlice(alloc) catch {
-            \\        __lumen_err_msg = "cannot read: out of memory";
-            \\        __lumen_throwing = true;
-            \\        return error.LumenThrow;
-            \\    };
+            \\    // Spare capacity is harmless: nothing frees it, and shrinking
+            \\    // would copy the whole file once more.
+            \\    return list.items;
             \\}
             \\
         );
@@ -276,7 +282,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
         try out.appendSlice(arena,
             \\fn __writeFileSync(io: std.Io, path: []const u8, data: []const u8) error{LumenThrow}!void {
             \\    std.Io.Dir.cwd().writeFile(io, .{ .sub_path = path, .data = data }) catch |e| {
-            \\        __lumen_err_msg = std.fmt.allocPrint(__sa(), "cannot write '{s}': {s}", .{ path, @errorName(e) }) catch "cannot write file";
+            \\        __lumen_err_msg = std.fmt.allocPrint(__saAtomic(), "cannot write '{s}': {s}", .{ path, @errorName(e) }) catch "cannot write file";
             \\        __lumen_throwing = true;
             \\        return error.LumenThrow;
             \\    };
@@ -349,14 +355,14 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\fn __mkdirSync(io: std.Io, path: []const u8, recursive: bool) error{LumenThrow}!void {
             \\    if (recursive) {
             \\        std.Io.Dir.cwd().createDirPath(io, path) catch |e| {
-            \\            __lumen_err_msg = std.fmt.allocPrint(__sa(), "cannot make '{s}': {s}", .{ path, @errorName(e) }) catch "cannot make directory";
+            \\            __lumen_err_msg = std.fmt.allocPrint(__saAtomic(), "cannot make '{s}': {s}", .{ path, @errorName(e) }) catch "cannot make directory";
             \\            __lumen_throwing = true;
             \\            return error.LumenThrow;
             \\        };
             \\    } else {
             \\        std.Io.Dir.cwd().createDir(io, path, std.Io.File.Permissions.default_dir) catch |e| {
             \\            if (e == error.PathAlreadyExists) return;
-            \\            __lumen_err_msg = std.fmt.allocPrint(__sa(), "cannot make '{s}': {s}", .{ path, @errorName(e) }) catch "cannot make directory";
+            \\            __lumen_err_msg = std.fmt.allocPrint(__saAtomic(), "cannot make '{s}': {s}", .{ path, @errorName(e) }) catch "cannot make directory";
             \\            __lumen_throwing = true;
             \\            return error.LumenThrow;
             \\        };
@@ -369,7 +375,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
         try out.appendSlice(arena,
             \\fn __unlinkSync(io: std.Io, path: []const u8) error{LumenThrow}!void {
             \\    std.Io.Dir.cwd().deleteFile(io, path) catch |e| {
-            \\        __lumen_err_msg = std.fmt.allocPrint(__sa(), "cannot delete '{s}': {s}", .{ path, @errorName(e) }) catch "cannot delete file";
+            \\        __lumen_err_msg = std.fmt.allocPrint(__saAtomic(), "cannot delete '{s}': {s}", .{ path, @errorName(e) }) catch "cannot delete file";
             \\        __lumen_throwing = true;
             \\        return error.LumenThrow;
             \\    };
@@ -381,7 +387,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
         try out.appendSlice(arena,
             \\fn __renameSync(io: std.Io, old_path: []const u8, new_path: []const u8) error{LumenThrow}!void {
             \\    std.Io.Dir.rename(std.Io.Dir.cwd(), old_path, std.Io.Dir.cwd(), new_path, io) catch |e| {
-            \\        __lumen_err_msg = std.fmt.allocPrint(__sa(), "cannot rename '{s}' to '{s}': {s}", .{ old_path, new_path, @errorName(e) }) catch "cannot rename";
+            \\        __lumen_err_msg = std.fmt.allocPrint(__saAtomic(), "cannot rename '{s}' to '{s}': {s}", .{ old_path, new_path, @errorName(e) }) catch "cannot rename";
             \\        __lumen_throwing = true;
             \\        return error.LumenThrow;
             \\    };
@@ -393,7 +399,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
         try out.appendSlice(arena,
             \\fn __copyFileSync(io: std.Io, src_path: []const u8, dest_path: []const u8) error{LumenThrow}!void {
             \\    std.Io.Dir.copyFile(std.Io.Dir.cwd(), src_path, std.Io.Dir.cwd(), dest_path, io, .{}) catch |e| {
-            \\        __lumen_err_msg = std.fmt.allocPrint(__sa(), "cannot copy '{s}' to '{s}': {s}", .{ src_path, dest_path, @errorName(e) }) catch "cannot copy";
+            \\        __lumen_err_msg = std.fmt.allocPrint(__saAtomic(), "cannot copy '{s}' to '{s}': {s}", .{ src_path, dest_path, @errorName(e) }) catch "cannot copy";
             \\        __lumen_throwing = true;
             \\        return error.LumenThrow;
             \\    };
@@ -697,6 +703,134 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\    const th = std.Thread.spawn(.{}, State.threadMain, .{st}) catch unreachable;
             \\    th.detach();
             \\    return p;
+            \\}
+            \\
+        );
+    }
+    if (program.needs_worker_map) {
+        // Worker.map(n, fn) (spec 512). A loop body is short (tiny-llm calls
+        // this about 40 times per token), so a thread spawned per call would
+        // cost more than the work it splits. The helpers are spawned once, on
+        // the first call, and live until the process exits; between calls they
+        // spin briefly, then sleep on a futex.
+        //
+        // Each call allocates a job and publishes it by bumping `__wpool_gen`.
+        // Work is handed out in chunks from the job's atomic counter, and the
+        // call returns once every item is done -- counted in items, not in
+        // helpers. So the caller never waits for a helper that has not woken
+        // up yet (descheduled, or its core busy elsewhere): it takes the
+        // remaining chunks itself. A helper that wakes late finds the counter
+        // past the end and goes back to waiting; the job is on the collected
+        // heap, so the pointer it holds stays valid.
+        //
+        // The same rule makes a call from inside a callback, or from two
+        // threads at once, safe: whichever job is newest gets the helpers, and
+        // every caller can finish its own job alone.
+        try out.appendSlice(arena,
+            \\var __wpool_state = std.atomic.Value(u32).init(0);
+            \\var __wpool_n: usize = 0;
+            \\var __wpool_threads_env: ?[]const u8 = null;
+            \\var __wpool_gen = std.atomic.Value(u32).init(0);
+            \\const __WpoolJob = struct {
+            \\    run: *const fn (*__WpoolJob) void,
+            \\    len: usize,
+            \\    chunk: usize,
+            \\    next: std.atomic.Value(usize) = .init(0),
+            \\    done: std.atomic.Value(u32) = .init(0),
+            \\};
+            \\var __wpool_job = std.atomic.Value(?*__WpoolJob).init(null);
+            \\const __wpool_spin = 1 << 14;
+            \\// Below this estimated run time a call stays on the calling thread.
+            \\const __wpool_min_ns = 10_000;
+            \\fn __wpoolHelper() void {
+            \\    _ = __gcRegisterThread();
+            \\    var __seen: u32 = 0;
+            \\    while (true) {
+            \\        var __spins: u32 = 0;
+            \\        while (__wpool_gen.load(.acquire) == __seen) {
+            \\            if (__spins < __wpool_spin) {
+            \\                __spins += 1;
+            \\                std.atomic.spinLoopHint();
+            \\            } else __io.futexWaitUncancelable(u32, &__wpool_gen.raw, __seen);
+            \\        }
+            \\        __seen = __wpool_gen.load(.acquire);
+            \\        if (__wpool_job.load(.acquire)) |__j| __j.run(__j);
+            \\    }
+            \\}
+            \\// One fewer helper than cores: the calling thread is the last worker.
+            \\// LUMEN_THREADS=k sets the total, caller included (1 = no helpers).
+            \\fn __wpoolStart() void {
+            \\    if (__wpool_state.load(.acquire) == 2) return;
+            \\    if (__wpool_state.cmpxchgStrong(0, 1, .acq_rel, .acquire) != null) {
+            \\        while (__wpool_state.load(.acquire) != 2) std.atomic.spinLoopHint();
+            \\        return;
+            \\    }
+            \\    var __total: usize = std.Thread.getCpuCount() catch 1;
+            \\    if (__wpool_threads_env) |__e| {
+            \\        if (std.fmt.parseInt(usize, __e, 10)) |__k| {
+            \\            if (__k >= 1) __total = __k;
+            \\        } else |_| {}
+            \\    }
+            \\    var __made: usize = 0;
+            \\    while (__made + 1 < __total and __made < 255) : (__made += 1) {
+            \\        const __th = std.Thread.spawn(.{}, __wpoolHelper, .{}) catch break;
+            \\        __th.detach();
+            \\    }
+            \\    __wpool_n = __made;
+            \\    __wpool_state.store(2, .release);
+            \\}
+            \\fn __workerMap(comptime T: type, n: i32, f: anytype) []const T {
+            \\    const __len: usize = if (n > 0) @intCast(n) else 0;
+            \\    const __out = __allocN(T, __len) catch unreachable;
+            \\    if (__len == 0) return __out;
+            \\    const Job = struct {
+            \\        base: __WpoolJob,
+            \\        f: @TypeOf(f),
+            \\        out: []T,
+            \\        // Takes one chunk; false when none was left.
+            \\        fn runOne(__b: *__WpoolJob) bool {
+            \\            const self: *@This() = @fieldParentPtr("base", __b);
+            \\            const __s = __b.next.fetchAdd(__b.chunk, .monotonic);
+            \\            if (__s >= __b.len) return false;
+            \\            const __e = @min(__s + __b.chunk, __b.len);
+            \\            var __i = __s;
+            \\            while (__i < __e) : (__i += 1) self.out[__i] = self.f.call(self.f.ctx, @intCast(__i));
+            \\            const __c: u32 = @intCast(__e - __s);
+            \\            if (__b.done.fetchAdd(__c, .acq_rel) + __c == __b.len) __io.futexWake(u32, &__b.done.raw, 1);
+            \\            return true;
+            \\        }
+            \\        fn run(__b: *__WpoolJob) void {
+            \\            while (runOne(__b)) {}
+            \\        }
+            \\    };
+            \\    __wpoolStart();
+            \\    const __helpers = __wpool_n;
+            \\    const __job = __sa().create(Job) catch unreachable;
+            \\    __job.* = .{ .base = .{ .run = Job.run, .len = __len, .chunk = @max(1, __len / ((__helpers + 1) * 8)) }, .f = f, .out = __out };
+            \\    if (__helpers > 0 and __len > __job.base.chunk) {
+            \\        // Time the first chunk alone. If the whole job would take less
+            \\        // than waking the helpers costs, finish it on this thread.
+            \\        const __t0 = std.Io.Clock.now(.awake, __io).nanoseconds;
+            \\        _ = Job.runOne(&__job.base);
+            \\        const __dt = std.Io.Clock.now(.awake, __io).nanoseconds - __t0;
+            \\        const __chunks: i96 = @intCast((__len + __job.base.chunk - 1) / __job.base.chunk);
+            \\        if (__dt * __chunks >= __wpool_min_ns) {
+            \\            __wpool_job.store(&__job.base, .release);
+            \\            _ = __wpool_gen.fetchAdd(1, .acq_rel);
+            \\            __io.futexWake(u32, &__wpool_gen.raw, std.math.maxInt(u32));
+            \\        }
+            \\    }
+            \\    Job.run(&__job.base);
+            \\    var __spins: u32 = 0;
+            \\    while (true) {
+            \\        const __d = __job.base.done.load(.acquire);
+            \\        if (__d == __len) break;
+            \\        if (__spins < __wpool_spin) {
+            \\            __spins += 1;
+            \\            std.atomic.spinLoopHint();
+            \\        } else __io.futexWaitUncancelable(u32, &__job.base.done.raw, __d);
+            \\    }
+            \\    return __out;
             \\}
             \\
         );
@@ -1144,7 +1278,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\        const p = __sa().create(LumenReadableStream) catch unreachable;
             \\        p.* = .{ .file = file, .io = io };
             \\        if (file) |f| {
-            \\            const buf = __sa().alloc(u8, 65536) catch unreachable;
+            \\            const buf = __saAtomic().alloc(u8, 65536) catch unreachable;
             \\            p.reader = f.readerStreaming(io, buf);
             \\        }
             \\        return p;
@@ -1154,7 +1288,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\        var scratch: [65536]u8 = undefined;
             \\        const n = self.reader.interface.readSliceShort(&scratch) catch return "";
             \\        if (n == 0) return "";
-            \\        return __sa().dupe(u8, scratch[0..n]) catch "";
+            \\        return __saAtomic().dupe(u8, scratch[0..n]) catch "";
             \\    }
             \\    // readLine() (spec 053): takeDelimiterInclusive is the same
             \\    // primitive __httpCreateServer's request-line/header parsing
@@ -1180,7 +1314,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\            break :blk left;
             \\        };
             \\        if (raw.len == 0) return "";
-            \\        return __sa().dupe(u8, raw) catch "";
+            \\        return __saAtomic().dupe(u8, raw) catch "";
             \\    }
             \\    fn close(self: *LumenReadableStream) void {
             \\        if (self.file) |f| f.close(self.io);
@@ -1205,7 +1339,7 @@ pub fn emitFsRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u8),
             \\        const p = __sa().create(LumenWritableStream) catch unreachable;
             \\        p.* = .{ .file = file, .io = io };
             \\        if (file) |f| {
-            \\            const buf = __sa().alloc(u8, 65536) catch unreachable;
+            \\            const buf = __saAtomic().alloc(u8, 65536) catch unreachable;
             \\            p.writer = f.writerStreaming(io, buf);
             \\        }
             \\        return p;

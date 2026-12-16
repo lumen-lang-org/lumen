@@ -155,8 +155,89 @@ pub fn workerCallType(self: *Checker, program: *ast.Program, call: *ast.StaticCa
         program.needs_worker = true;
         return result;
     }
+    if (std.mem.eql(u8, call.name, "map")) return workerMapType(self, program, call, line, col);
     _ = self.fail(line, col, "E_UNSUPPORTED_STD") catch {};
     return null;
+}
+
+/// Whether a value of type `t` can be read from several threads at once with
+/// nothing to synchronize: it is a scalar, or every byte it points at is
+/// immutable for its whole life (strings, Lumen arrays, Float32Array). Records,
+/// class instances, Map, Set, Buffer and function values are not: their
+/// contents can be changed while another thread reads them.
+fn sharedReadOnly(t: types.Type) bool {
+    return switch (t) {
+        .i32, .i64, .f64, .bool, .string, .string_literal_union, .int_literal_union, .enum_type => true,
+        .i32_array, .i64_array, .f64_array, .bool_array, .string_array, .f32_array_type => true,
+        .nested_array => |inner| sharedReadOnly(inner.*),
+        .optional => |inner| sharedReadOnly(inner.*),
+        .tuple_type => |elems| {
+            for (elems) |e| if (!sharedReadOnly(e)) return false;
+            return true;
+        },
+        else => false,
+    };
+}
+
+/// `Worker.map(n, fn)` (spec 512): `fn(0) .. fn(n-1)` spread over a thread
+/// pool, results in index order. `fn` is an arrow or a top-level function,
+/// `(i: int) => T` with `T` a scalar or a string. An arrow's captures must be
+/// read-only across threads (`sharedReadOnly`); a capture of anything else is
+/// E_WORKER_CAPTURE, because each helper thread would read it while another
+/// thread could be changing it.
+fn workerMapType(self: *Checker, program: *ast.Program, call: *ast.StaticCall, line: u32, col: u32) ?types.Type {
+    if (call.args.len != 2) {
+        _ = self.fail(line, col, "E_ARG_COUNT") catch {};
+        return null;
+    }
+    const n_type = self.exprType(program, call.args[0], line, col) orelse return null;
+    if (!check_methods.coerceIntArg(self, call.args[0], n_type)) {
+        _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+        return null;
+    }
+    const cb = call.args[1];
+    const cb_type = self.exprType(program, cb, line, col) orelse return null;
+    if (cb_type != .func_type or cb_type.func_type.params.len != 1 or !types.isInteger(cb_type.func_type.params[0])) {
+        _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+        return null;
+    }
+    switch (cb.*) {
+        .arrow => |arrow| for (arrow.captures) |c| {
+            if (c.is_this or !sharedReadOnly(c.ty)) {
+                const shown = if (c.is_this) "this" else if (c.name.len > 0) c.name else c.emit_name;
+                const msg = std.fmt.allocPrint(self.arena, "Worker.map callback captures '{s}', which other threads could change while it runs; capture only numbers, strings, arrays and Float32Array [E_WORKER_CAPTURE]", .{shown}) catch "E_WORKER_CAPTURE";
+                _ = self.fail(line, col, msg) catch {};
+                return null;
+            }
+        },
+        .var_ref => |ref| if (!ref.is_func_ref) {
+            // A function value held in a variable may carry captures of any
+            // type, and they are not visible here.
+            _ = self.fail(line, col, "Worker.map takes an arrow function or a top-level function, not a function value held in a variable [E_WORKER_CAPTURE]") catch {};
+            return null;
+        },
+        else => {
+            _ = self.fail(line, col, "Worker.map takes an arrow function or a top-level function [E_WORKER_CAPTURE]") catch {};
+            return null;
+        },
+    }
+    const ret = cb_type.func_type.ret.*;
+    const result: types.Type = switch (ret) {
+        .i32 => .i32_array,
+        .i64 => .i64_array,
+        .f64 => .f64_array,
+        .bool => .bool_array,
+        .string => .string_array,
+        else => {
+            _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+            return null;
+        },
+    };
+    call.checked_arg_type = ret;
+    call.checked_type = result;
+    program.uses_io = true;
+    program.needs_worker_map = true;
+    return result;
 }
 
 /// `Buffer.from`/`Buffer.alloc` static constructors (spec 056). Mirrors

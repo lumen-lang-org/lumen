@@ -1,0 +1,17 @@
+{
+  "feature": "510-map-set-hash-index",
+  "cases": [
+    {
+      "id": "mapset.valid.index-semantics",
+      "source": "../examples/valid/map-set.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "50 300 49 null\n25 false true 47 ['k1', 'k3', 'k5', 'k7']\nk2 2 49\n0 null\n1 1\n20 negzero v19\n37 true false\n35 false true [1, 2, 3]\n5\n11 true false" }
+    },
+    {
+      "id": "mapset.valid.many-keys",
+      "source": "../examples/valid/many-keys.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "200000 19900000 200000 true false" }
+    }
+  ]
+}
