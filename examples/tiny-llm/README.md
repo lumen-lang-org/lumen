@@ -15,7 +15,7 @@ lumen compile --release-fast llm.ts
 Once upon a time, there was a little girl named Lily. She loved to play
 outside in the park. One day, she saw a big, red ball. She wanted to play
 with it, but it was too high.
-100 tokens in 83 ms
+100 tokens in 32 ms
 ```
 
 The model is Andrej Karpathy's 260K-parameter TinyStories checkpoint in the
@@ -60,9 +60,14 @@ The output was compared byte for byte with an independent Python
 implementation of the same forward pass, on ASCII prompts and on prompts with
 `é`, curly quotes, an em dash and an ellipsis. All matched at temperature 0.
 
+On the same machine, generating 345 tokens takes 0.21 s here and 12.7 s in
+that Python version, which is plain Python with no NumPy. It shows that
+compiled loops beat interpreted ones. It is not a comparison with NumPy or
+llama.cpp, which were not measured.
+
 ## What it took from the compiler
 
-Writing this found four gaps, each fixed in the compiler rather than worked
+Writing this found five gaps, each fixed in the compiler rather than worked
 around here:
 
 - spec 501: `Buffer.readInt32LE` and `Buffer.readFloatLE`, to read the
@@ -71,3 +76,7 @@ around here:
   tokenizer looks up `"é"` as one character.
 - spec 503: `cond ? parseInt(s) : 256` is `int | null`, not a type error.
 - spec 504: `Math.pow(10000.0, k)` with an integer `k` is accepted.
+- spec 505: a list built inside a loop body (`let scores = []` in the
+  per-head loop) is appended to, not copied on every step. Generation time
+  had been growing with the cube of the length instead of the square; 345
+  tokens went from 1972 ms to 210 ms.
