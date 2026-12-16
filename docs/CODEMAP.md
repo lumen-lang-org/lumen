@@ -8,13 +8,13 @@ Format: one section per file: role (from its //! header), then
 Lumen compiler CLI: TypeScript syntax -> generated Zig -> native binary.
 isBuiltinMarker:1013, main:3495
 
-## src/lumen_ast.zig (704 lines)
+## src/lumen_ast.zig (705 lines)
 The Abstract Syntax Tree -- the data structure shared by the parser, the
-FieldInit:21, Visibility:23, DecoratorArg:28, Decorator:45, TypeField:52, EnumValue:65, EnumMember:67, EnumDecl:73, TypeDecl:81, FunctionParam:113, ExternDecl:149, ClassDecl:158, MemberAssign:180, Accessor:193, FunctionDecl:195, VarDecl:229, UsingDecl:255, DestructBinding:271, DestructureDecl:281, Assign:292, ConsoleLog:310, WhileStmt:320, DoWhileStmt:328, ForStmt:336, ForOfStmt:350, ForInStmt:373, IfStmt:385, SwitchCase:393, SwitchStmt:400, ExprStmt:413, ReturnStmt:419, ThrowStmt:426, TryStmt:432, ControlStmt:445, DeferStmt:453, TestDecl:459, SuperCtor:468, StaticCall:475, Stmt:493, BlockStmt:526, Program:532, Expr:632, FieldBuiltin:671, Capture:681, ArrowExpr:685, TemplatePart:700
+FieldInit:21, Visibility:23, DecoratorArg:28, Decorator:45, TypeField:52, EnumValue:65, EnumMember:67, EnumDecl:73, TypeDecl:81, FunctionParam:113, ExternDecl:149, ClassDecl:158, MemberAssign:180, Accessor:193, FunctionDecl:195, VarDecl:229, UsingDecl:255, DestructBinding:271, DestructureDecl:281, Assign:292, ConsoleLog:310, WhileStmt:320, DoWhileStmt:328, ForStmt:336, ForOfStmt:350, ForInStmt:373, IfStmt:385, SwitchCase:393, SwitchStmt:400, ExprStmt:413, ReturnStmt:419, ThrowStmt:426, TryStmt:432, ControlStmt:445, DeferStmt:453, TestDecl:459, SuperCtor:468, StaticCall:475, Stmt:493, BlockStmt:526, Program:532, Expr:633, FieldBuiltin:672, Capture:682, ArrowExpr:686, TemplatePart:701
 
-## src/lumen_check.zig (1916 lines)
+## src/lumen_check.zig (1919 lines)
 The type checker -- stage 3, between parsing and codegen.
-classImplements:74, hasMustUse:110, Checker:148, refInner:1868, isAddressable:1880, isCSafe:1888, findField:1895, checkProgram:1902
+classImplements:74, hasMustUse:110, Checker:148, refInner:1871, isAddressable:1883, isCSafe:1891, findField:1898, checkProgram:1905
 
 ## src/lumen_check_assign.zig (429 lines)
 Assignability and cast checking: "can a value of type X be used where Y is
@@ -24,9 +24,9 @@ ensureAssignable:19, castAllowed:392, recordConverter:413
 Class member resolution: field/method/accessor lookup across the
 classField:27, resolveField:34, resolveStaticField:46, resolveMethod:60, resolveStaticMethod:72, resolveAccessor:84, isSubclassOf:97, checkVisibility:109, visibilityOk:125
 
-## src/lumen_check_expr.zig (2426 lines)
+## src/lumen_check_expr.zig (2458 lines)
 Expression type-checking -- `exprType` is the heart of the checker: given
-checkCbArg:31, wrapStringify:41, wrapFloat:88, exprType:96, fieldType:2405
+checkCbArg:32, wrapStringify:42, wrapFloat:89, exprType:97, fieldType:2437
 
 ## src/lumen_check_generics.zig (749 lines)
 Generic function/class/type-alias specialization (monomorphization).
@@ -36,13 +36,13 @@ isGenericTemplateStmt:31, appendStmt:41, isIdentChar:50, substAnnotation:57, ann
 `Class.*` — the three things the compiler knows about a class that a
 namespace:32, classMetaCall:37
 
-## src/lumen_check_methods.zig (1357 lines)
+## src/lumen_check_methods.zig (1380 lines)
 Type-checking for stdlib *instance* methods: methods called on a value of
-cbParamsMatch:19, arrayMethod:38, mapMethod:483, setMethod:574, eventEmitterMethod:642, readableStreamMethod:718, writableStreamMethod:755, socketMethod:787, childProcessMethod:827, httpStreamMethod:874, responseWriterMethod:947, bufferMethod:1000, numberInstanceMethod:1070, stringMethod:1150, hashMethod:1302, hmacMethod:1331
+cbParamsMatch:19, coerceIntArg:29, arrayMethod:38, mapMethod:483, setMethod:574, eventEmitterMethod:642, readableStreamMethod:718, writableStreamMethod:755, socketMethod:787, childProcessMethod:827, httpStreamMethod:874, responseWriterMethod:947, bufferMethod:1000, f32ArrayMethod:1070, numberInstanceMethod:1093, stringMethod:1173, hashMethod:1325, hmacMethod:1354
 
-## src/lumen_check_stdlib.zig (1545 lines)
+## src/lumen_check_stdlib.zig (1583 lines)
 Type-checking for stdlib/builtin calls: `Math.*`, `String.*`, `Array.*`,
-staticCallType:32, numberCallType:62, workerCallType:128, bufferCallType:163, cryptoCallType:224, zlibCallType:484, urlCallType:512, assertCallType:577, dateCallType:618, timeCallType:633, httpCallType:648, netCallType:826, jsonCallType:873, jsonSerializable:955, registerLumenHttpResponse:973, registerLumenHttpRequest:995, promiseCallType:1016, mathCallType:1088, stringCallType:1346, arrayCallType:1412
+staticCallType:32, numberCallType:63, workerCallType:129, f32ArrayCallType:167, bufferCallType:187, cryptoCallType:248, zlibCallType:508, urlCallType:536, assertCallType:601, dateCallType:642, timeCallType:657, httpCallType:672, netCallType:850, jsonCallType:897, jsonSerializable:979, registerLumenHttpResponse:997, registerLumenHttpRequest:1019, promiseCallType:1040, mathCallType:1112, stringCallType:1384, arrayCallType:1450
 
 ## src/lumen_check_stdlib_os.zig (1427 lines)
 Type-checking for the OS-facing stdlib namespaces: `fs.*`, `path.*`,
@@ -67,9 +67,9 @@ protocol:18, Application:24, collect:34, parseAlone:76, describeSource:85
 ## src/lumen_diag.zig (11 lines)
 CompileError:1, Diag:7, LineOrigin:11
 
-## src/lumen_emit.zig (1861 lines)
+## src/lumen_emit.zig (1886 lines)
 Code generation -- the final stage: typed AST -> Zig source text.
-emitStmt:46, emitStmtWithThrow:47, SourceLoc:55, externZigName:57, emitFieldName:100, emitStrLit:108, suffixGeneratedLocals:176, TempScope:224, emitExpr:240, CompileOptions:1447, g_program:1479, g_options:1496, g_temp_seq:1502, g_async_inner:1512, g_dest_acc:1518, g_cur_into_acc:1519, g_throw_target:1525, g_fn_can_error:1526, emitThrowingCallPrefix:1531, emitThrowingCallSuffix:1541, safeGlobalName:1555, MODULE_SELF:1589, g_cur_class:1594, moduleScopedName:1631, findClass:1660, MODULE_INIT_FN:1708, emitProgram:1751
+emitStmt:46, emitStmtWithThrow:47, SourceLoc:55, externZigName:57, emitFieldName:100, emitStrLit:108, suffixGeneratedLocals:176, TempScope:224, emitExpr:240, CompileOptions:1472, g_program:1504, g_options:1521, g_temp_seq:1527, g_async_inner:1537, g_dest_acc:1543, g_cur_into_acc:1544, g_throw_target:1550, g_fn_can_error:1551, emitThrowingCallPrefix:1556, emitThrowingCallSuffix:1566, safeGlobalName:1580, MODULE_SELF:1614, g_cur_class:1619, moduleScopedName:1656, findClass:1685, MODULE_INIT_FN:1733, emitProgram:1776
 
 ## src/lumen_emit_analysis.zig (449 lines)
 Small static-analysis helpers used while emitting statements and class
@@ -83,7 +83,7 @@ emitElemEq:26, emitArrayMethod:75, emitStringMethod:455, emitTemplateText:762
 Class codegen: lowers a `ClassDecl` to a Zig struct with fields, a `new`
 collectChain:30, zeroValue:49, emitClass:63, emitClassMethod:325, emitSuperCopies:391, collectSuperInStmt:395, collectSuperInExpr:415, ifaceMethodThrows:469, emitIfaceDecl:482, emitClassVtables:500
 
-## src/lumen_emit_static.zig (1188 lines)
+## src/lumen_emit_static.zig (1217 lines)
 Codegen for `.static_call` expressions -- `Math.*`, `String.*`,
 emitStaticCall:12
 
@@ -115,7 +115,7 @@ parseDecorators:61, parseTypeDecl:119, parseOptionalMember:287, parseExternDecl:
 Type-annotation and expression parsing.
 parseTypeMember:27, consumeTypeArgClose:109, parseFunctionType:140, parseTupleType:166, parseTypeAnnotation:190, parseExpr:288, parseSpreadOrExpr:294, parseTemplateParts:305, parseTernary:341, parseCoalesce:350, isCmp:359, isComparison:362, parseOr:372, parseAnd:382, parseBitOr:392, parseBitXor:401, parseBitAnd:410, parseCmp:421, parseRelational:431, parseShift:452, parseAdd:462, parseMul:472, parseExp:482, parseUnary:491, parsePostfix:542, parsePostfixFrom:545, looksLikeArrow:659, parseArrow:687, parseDeferHelperBodyStmt:730, parsePrimary:755, isCompoundAssignOp:952, parseAssignmentTail:961, parsePrefixUpdate:984
 
-## src/lumen_runtime_fs.zig (1229 lines)
+## src/lumen_runtime_fs.zig (1232 lines)
 Runtime prelude codegen for the filesystem surface: async fs (libxev),
 emitFsRuntime:14
 
@@ -123,13 +123,13 @@ emitFsRuntime:14
 Runtime prelude codegen for the network surface: the `http` client
 emitNetRuntime:14
 
-## src/lumen_runtime_os.zig (1066 lines)
+## src/lumen_runtime_os.zig (1150 lines)
 Runtime prelude codegen for stdio/process/OS surfaces: process
-emitStdioRuntime:14, emitOsCryptoRuntime:483
+emitStdioRuntime:14, emitOsCryptoRuntime:567
 
-## src/lumen_types.zig (734 lines)
+## src/lumen_types.zig (744 lines)
 The type system.
-Type:18, MapType:65, EnumType:67, FuncSig:69, SigEntry:74, g_sig_registry:75, g_sig_arena:76, TupleEntry:81, g_tuple_registry:82, tupleStructName:85, funcStructName:175, inferExprType:204, same:236, isOptional:337, unwrapOptional:342, isNumeric:349, isInteger:356, isStringLike:363, isMap:370, isSet:374, isEventEmitter:378, isReadableStream:382, isWritableStream:386, isSocket:390, isProcess:394, isHttpStream:398, isResponseWriter:402, isBuffer:406, isHash:410, isHmac:414, isArray:418, arrayElem:425, arrayOf:439, arrayOfAlloc:453, toAnnotation:472, fromAnnotation:540, refZigName:579, isRefAllowed:595, isRefScalar:609, tsName:620, zigName:692
+Type:18, MapType:66, EnumType:68, FuncSig:70, SigEntry:75, g_sig_registry:76, g_sig_arena:77, TupleEntry:82, g_tuple_registry:83, tupleStructName:86, funcStructName:177, inferExprType:206, same:238, isOptional:340, unwrapOptional:345, isNumeric:352, isInteger:359, isStringLike:366, isMap:373, isSet:377, isEventEmitter:381, isReadableStream:385, isWritableStream:389, isSocket:393, isProcess:397, isHttpStream:401, isResponseWriter:405, isBuffer:409, isF32Array:413, isHash:417, isHmac:421, isArray:425, arrayElem:432, arrayOf:446, arrayOfAlloc:460, toAnnotation:479, fromAnnotation:548, refZigName:587, isRefAllowed:603, isRefScalar:617, tsName:628, zigName:701
 
 ## src/lumen_version.zig (9 lines)
 The version `lumen --version` reports.
@@ -290,4 +290,4 @@ One folder per shipped slice (`specs/NNN-name/spec.md`):
 495-http-stream-read 496-http-stream-read-tls 497-library-search-path 
 498-runtime-event-loop-backend 499-must-use 500-json-parse-open 501-buffer-read-numbers 
 502-for-of-string-characters 503-ternary-optional-and-value 504-math-pow-mixed-numeric 
-505-nested-accumulators 
+505-nested-accumulators 506-readfilesync-large-files 507-float32array 508-math-dot 

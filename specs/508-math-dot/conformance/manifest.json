@@ -1,0 +1,17 @@
+{
+  "feature": "508-math-dot",
+  "cases": [
+    {
+      "id": "math-dot.valid.exact-cases",
+      "source": "../examples/valid/dot.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "32\nnan\n0\n499500\n183.75" }
+    },
+    {
+      "id": "math-dot.invalid.number-array",
+      "source": "../examples/invalid/number-array.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "type mismatch" }
+    }
+  ]
+}

@@ -715,6 +715,35 @@ pub fn emitStaticCall(cl: anytype, w: *std.ArrayListUnmanaged(u8), arena: std.me
         try w.appendSlice(arena, ", ");
         try em.emitExpr(cl.args[1], w, arena);
         try w.append(arena, ')');
+    } else if (std.mem.eql(u8, cl.namespace, "Math") and std.mem.eql(u8, cl.name, "dot")) {
+        // Each argument as a raw `[]const f32`. A `x.subarray(b, e)` written
+        // directly as the argument is never seen by the program, so it is
+        // passed as a slice of x rather than allocated as a view (spec 508).
+        try w.appendSlice(arena, "__f32Dot(");
+        for (cl.args, 0..) |arg, i| {
+            if (i > 0) try w.appendSlice(arena, ", ");
+            if (arg.* == .method_call and arg.method_call.container_type != null and
+                arg.method_call.container_type.? == .f32_array_type and std.mem.eql(u8, arg.method_call.name, "subarray"))
+            {
+                const sub = arg.method_call;
+                try w.appendSlice(arena, "__f32Sub(");
+                try em.emitExpr(sub.obj, w, arena);
+                try w.appendSlice(arena, ".data, ");
+                try em.emitExpr(sub.args[0], w, arena);
+                try w.appendSlice(arena, ", ");
+                if (sub.args.len == 2) try em.emitExpr(sub.args[1], w, arena) else try w.appendSlice(arena, "std.math.maxInt(i32)");
+                try w.append(arena, ')');
+            } else {
+                try em.emitExpr(arg, w, arena);
+                try w.appendSlice(arena, ".data");
+            }
+        }
+        try w.append(arena, ')');
+    } else if (std.mem.eql(u8, cl.namespace, "Float32Array") and std.mem.eql(u8, cl.name, "from")) {
+        const src = cl.checked_arg_type orelse return error.ParseError;
+        try w.appendSlice(arena, if (src == .i32_array) "__f32FromI32(" else "__f32FromF64(");
+        try em.emitExpr(cl.args[0], w, arena);
+        try w.append(arena, ')');
     } else if (std.mem.eql(u8, cl.namespace, "Buffer") and std.mem.eql(u8, cl.name, "alloc")) {
         try w.appendSlice(arena, "__bufferAlloc(");
         try em.emitExpr(cl.args[0], w, arena);

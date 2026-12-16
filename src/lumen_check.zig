@@ -160,7 +160,9 @@ pub const Checker = struct {
     pub const httpStreamMethod = check_methods.httpStreamMethod;
     pub const responseWriterMethod = check_methods.responseWriterMethod;
     pub const bufferMethod = check_methods.bufferMethod;
+    pub const f32ArrayMethod = check_methods.f32ArrayMethod;
     pub const bufferCallType = check_stdlib.bufferCallType;
+    pub const f32ArrayCallType = check_stdlib.f32ArrayCallType;
     pub const hashMethod = check_methods.hashMethod;
     pub const hmacMethod = check_methods.hmacMethod;
     pub const stringMethod = check_methods.stringMethod;
@@ -1078,6 +1080,7 @@ pub const Checker = struct {
         // `.readable_stream_type`/`.writable_stream_type` a construction call
         // produces -- verified concretely, not assumed, before adding this).
         if (std.mem.eql(u8, annotation, "Buffer")) return .buffer_type;
+        if (std.mem.eql(u8, annotation, "Float32Array")) return .f32_array_type;
         // `Hash`/`Hmac` (spec 060): same bare-type resolution as `Buffer`
         // above, for `let h: Hash = crypto.createHash(...)`-style explicit
         // annotations.

@@ -79,6 +79,7 @@
     <a href="/stdlib/json">JSON</a>
     <a href="/stdlib/zlib">zlib</a>
     <a href="/stdlib/buffer">Buffer</a>
+    <a href="/stdlib/float32array">Float32Array</a>
     <a href="/stdlib/worker">worker_threads</a>
     <p class="docs-nav-title">More</p>
     <a href="/roadmap">Roadmap</a>
@@ -98,7 +99,8 @@
     <tr><td><code>Math.clamp(n, lo, hi)</code></td><td>(number, number, number) → number</td></tr>
     <tr><td><code>Math.sqrt(n)</code></td><td>number → number</td></tr>
     <tr><td><code>Math.floor(n)</code> · <code>Math.ceil(n)</code> · <code>Math.round(n)</code> · <code>Math.trunc(n)</code></td><td>number → int</td></tr>
-    <tr><td><code>Math.pow(base, exp)</code></td><td>(number, number) → number</td></tr>
+    <tr><td><code>Math.pow(base, exp)</code></td><td>(number, number) → number (integer and float arguments may be mixed)</td></tr>
+    <tr><td><code>Math.dot(a, b)</code></td><td>(<code>Float32Array</code>, <code>Float32Array</code>) → number &mdash; the dot product, vectorized. <strong>Not in JavaScript</strong>: it adds in single precision in an unspecified order, which is what makes it fast; the last digits can differ from a left-to-right loop. Different lengths give <code>NaN</code>. See <a href="/stdlib#float32array">Float32Array</a>.</td></tr>
     <tr><td><code>Math.imul(a, b)</code></td><td>(int, int) → int (32-bit wrapping multiply)</td></tr>
     <tr><td><code>Math.clz32(x)</code></td><td>int → int (count leading zero bits in 32-bit)</td></tr>
     <tr><td><code>Math.fround(x)</code></td><td>number → number (round to nearest 32-bit float)</td></tr>

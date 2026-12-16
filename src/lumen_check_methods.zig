@@ -26,7 +26,7 @@ pub fn cbParamsMatch(params: []const types.Type, elem: types.Type) bool {
 /// (f64) that truncates to an integer — matching JS/TS where index/count
 /// arguments take `number` (spec 426). Rewrites an f64 argument in place to a
 /// truncating cast. Returns false for a non-numeric argument.
-fn coerceIntArg(self: *Checker, arg: *ast.Expr, at: types.Type) bool {
+pub fn coerceIntArg(self: *Checker, arg: *ast.Expr, at: types.Type) bool {
     if (types.isInteger(at)) return true;
     if (at != .f64) return false;
     const inner = self.arena.create(ast.Expr) catch return false;
@@ -1060,6 +1060,29 @@ pub fn bufferMethod(self: *Checker, program: *ast.Program, mc: anytype, obj_type
             return null;
         };
         return .bool;
+    }
+    _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+    return null;
+}
+
+/// `Float32Array` methods (spec 507). `subarray(begin, end?)` is a view:
+/// a Float32Array cannot be written to, so sharing the floats is safe.
+pub fn f32ArrayMethod(self: *Checker, program: *ast.Program, mc: anytype, obj_type: types.Type, line: u32, col: u32) ?types.Type {
+    mc.container_type = obj_type;
+    if (std.mem.eql(u8, mc.name, "subarray")) {
+        if (mc.args.len < 1 or mc.args.len > 2) {
+            _ = self.fail(line, col, "E_ARG_COUNT") catch {};
+            return null;
+        }
+        for (mc.args) |arg| {
+            const at = self.exprType(program, arg, line, col) orelse return null;
+            if (!coerceIntArg(self, arg, at)) {
+                _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+                return null;
+            }
+        }
+        program.needs_f32_array = true;
+        return .f32_array_type;
     }
     _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
     return null;

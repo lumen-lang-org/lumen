@@ -48,6 +48,7 @@ pub fn staticCallType(self: *Checker, program: *ast.Program, call: *ast.StaticCa
     if (std.mem.eql(u8, call.namespace, "zlib")) return self.zlibCallType(program, call, line, col);
     if (std.mem.eql(u8, call.namespace, "Promise")) return self.promiseCallType(program, call, line, col);
     if (std.mem.eql(u8, call.namespace, "Buffer")) return self.bufferCallType(program, call, line, col);
+    if (std.mem.eql(u8, call.namespace, "Float32Array")) return self.f32ArrayCallType(program, call, line, col);
     if (std.mem.eql(u8, call.namespace, "readline")) return self.readlineCallType(program, call, line, col);
     if (std.mem.eql(u8, call.namespace, "Worker")) return self.workerCallType(program, call, line, col);
     if (std.mem.eql(u8, call.namespace, "Number")) return self.numberCallType(program, call, line, col);
@@ -160,6 +161,29 @@ pub fn workerCallType(self: *Checker, program: *ast.Program, call: *ast.StaticCa
 
 /// `Buffer.from`/`Buffer.alloc` static constructors (spec 056). Mirrors
 /// `fsCallType`'s shape for a namespace with a small, fixed function set.
+/// `Float32Array.from(xs)` (spec 507): each number rounded to the nearest
+/// f32, as JS does. `xs` is a `number[]` or an `int[]`; the call records which
+/// in `checked_arg_type` so the emitter converts the right element type.
+pub fn f32ArrayCallType(self: *Checker, program: *ast.Program, call: *ast.StaticCall, line: u32, col: u32) ?types.Type {
+    if (!std.mem.eql(u8, call.name, "from")) {
+        _ = self.fail(line, col, "E_UNSUPPORTED_STD") catch {};
+        return null;
+    }
+    if (call.args.len != 1) {
+        _ = self.fail(line, col, "E_ARG_COUNT") catch {};
+        return null;
+    }
+    const src = self.exprType(program, call.args[0], line, col) orelse return null;
+    if (src != .f64_array and src != .i32_array) {
+        _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+        return null;
+    }
+    program.needs_f32_array = true;
+    call.checked_arg_type = src;
+    call.checked_type = .f32_array_type;
+    return .f32_array_type;
+}
+
 pub fn bufferCallType(self: *Checker, program: *ast.Program, call: *ast.StaticCall, line: u32, col: u32) ?types.Type {
     if (std.mem.eql(u8, call.name, "from")) {
         if (call.args.len != 1 and call.args.len != 2) {
@@ -1234,6 +1258,20 @@ pub fn mathCallType(self: *Checker, program: *ast.Program, call: *ast.StaticCall
     }
     // pow/log/sin/cos always return `number` -- like `sqrt`, the result can
     // be fractional even from integer inputs.
+    // `Math.dot(a, b)` (spec 508): the sum of a[i] * b[i] over two
+    // Float32Arrays, added in single precision in whatever order is fastest.
+    if (std.mem.eql(u8, call.name, "dot")) {
+        if (call.args.len != 2) {
+            _ = self.fail(line, col, "E_ARG_COUNT") catch {};
+            return null;
+        }
+        for (call.args) |arg| {
+            self.ensureAssignable(program, .f32_array_type, arg, line, col) catch return null;
+        }
+        program.needs_f32_array = true;
+        call.checked_type = .f64;
+        return .f64;
+    }
     if (std.mem.eql(u8, call.name, "pow")) {
         if (call.args.len != 2) {
             _ = self.fail(line, col, "E_ARG_COUNT") catch {};

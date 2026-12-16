@@ -804,6 +804,16 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                     try emitExpr(ne.args[0], w, arena);
                     return;
                 }
+                // `new Float32Array(n)` / `new Float32Array(buf, off, len)`.
+                if (ct == .f32_array_type) {
+                    try w.appendSlice(arena, if (ne.args.len == 3) "__f32FromBytes(" else "__f32Alloc(");
+                    for (ne.args, 0..) |arg, i| {
+                        if (i > 0) try w.appendSlice(arena, ", ");
+                        try emitExpr(arg, w, arena);
+                    }
+                    try w.append(arena, ')');
+                    return;
+                }
                 // Map/Set: allocate the generic container on the heap.
                 const tname = (try types.zigName(arena, ct))[1..]; // strip leading '*'
                 // `new Set([1,2,3])`: init then add each element.
@@ -974,6 +984,12 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 }
             } else if (mc.string_method) {
                 try emitStringMethod(mc, w, arena);
+            } else if (mc.container_type != null and mc.container_type.? == .f32_array_type and std.mem.eql(u8, mc.name, "subarray") and mc.args.len == 1) {
+                // `a.subarray(begin)`: to the end, as in JS (spec 507).
+                try emitExpr(mc.obj, w, arena);
+                try w.appendSlice(arena, ".subarray(");
+                try emitExpr(mc.args[0], w, arena);
+                try w.appendSlice(arena, ", std.math.maxInt(i32))");
             } else if (mc.container_type != null) {
                 // Map/Set method: dispatch directly to the runtime container method.
                 try emitExpr(mc.obj, w, arena);
@@ -1343,6 +1359,15 @@ pub fn emitExpr(e: *const Expr, w: *std.ArrayListUnmanaged(u8), arena: std.mem.A
                 // Tuple positional access -> struct field `t.@"N"`.
                 try emitExpr(idx.obj, w, arena);
                 try w.print(arena, ".@\"{d}\"", .{pos});
+                return;
+            }
+            if (idx.f32_elem) {
+                // `a[i]` on a Float32Array -> the f32 widened to number (spec 507).
+                try w.appendSlice(arena, "@as(f64, ");
+                try emitExpr(idx.obj, w, arena);
+                try w.appendSlice(arena, ".data[@as(usize, @intCast(");
+                try emitExpr(idx.value, w, arena);
+                try w.appendSlice(arena, "))])");
                 return;
             }
             if (idx.string_char) {

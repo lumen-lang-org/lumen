@@ -20,6 +20,7 @@ const diag_mod = @import("lumen_diag.zig");
 const check_mod = @import("lumen_check.zig");
 const check_stmt = @import("lumen_check_stmt.zig");
 const check_meta = @import("lumen_check_meta.zig");
+const check_methods = @import("lumen_check_methods.zig");
 
 const Checker = check_mod.Checker;
 const CompileError = diag_mod.CompileError;
@@ -1014,7 +1015,7 @@ pub fn exprType(self: *Checker, program: *ast.Program, e: *ast.Expr, line: u32, 
                 } else if ((types.isMap(inner) or types.isSet(inner)) and eql(u8, field.name, "size")) {
                     field.builtin = .container_size;
                     field_type = .i32;
-                } else if (types.isBuffer(inner) and eql(u8, field.name, "length")) {
+                } else if ((types.isBuffer(inner) or types.isF32Array(inner)) and eql(u8, field.name, "length")) {
                     field.builtin = .buffer_length;
                     field_type = .i32;
                 } else {
@@ -1044,7 +1045,7 @@ pub fn exprType(self: *Checker, program: *ast.Program, e: *ast.Expr, line: u32, 
                 field.builtin = .container_size;
                 return .i32;
             }
-            if (types.isBuffer(obj_type) and std.mem.eql(u8, field.name, "length")) {
+            if ((types.isBuffer(obj_type) or types.isF32Array(obj_type)) and std.mem.eql(u8, field.name, "length")) {
                 field.builtin = .buffer_length;
                 return .i32;
             }
@@ -1172,6 +1173,28 @@ pub fn exprType(self: *Checker, program: *ast.Program, e: *ast.Expr, line: u32, 
             if (std.mem.eql(u8, ne.class_name, "Promise") and self.classes.get("Promise") == null) {
                 _ = self.fail(line, col, "constructing a Promise with an executor is not supported yet — use an `async function` (with `await`/`setTimeout`) or `Promise.resolve(v)`") catch {};
                 return null;
+            }
+            // `new Float32Array(n)` (n zeros) and `new Float32Array(buf,
+            // byteOffset, length)` (floats read from a Buffer) — spec 507.
+            if (std.mem.eql(u8, ne.class_name, "Float32Array") and self.classes.get("Float32Array") == null) {
+                if (ne.args.len != 1 and ne.args.len != 3) {
+                    _ = self.fail(line, col, "E_ARG_COUNT") catch {};
+                    return null;
+                }
+                if (ne.args.len == 3) {
+                    self.ensureAssignable(program, .buffer_type, ne.args[0], line, col) catch return null;
+                }
+                const int_args = if (ne.args.len == 3) ne.args[1..] else ne.args;
+                for (int_args) |arg| {
+                    const at = self.exprType(program, arg, line, col) orelse return null;
+                    if (!check_methods.coerceIntArg(self, arg, at)) {
+                        _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
+                        return null;
+                    }
+                }
+                program.needs_f32_array = true;
+                ne.container_type = .f32_array_type;
+                return .f32_array_type;
             }
             // Built-in container instantiation `new Map<K,V>()` / `new Set<T>()`.
             if (std.mem.eql(u8, ne.class_name, "Map") and self.classes.get("Map") == null) {
@@ -1572,6 +1595,9 @@ pub fn exprType(self: *Checker, program: *ast.Program, e: *ast.Expr, line: u32, 
             if (types.isBuffer(obj_type)) {
                 return self.bufferMethod(program, mc, obj_type, line, col);
             }
+            if (types.isF32Array(obj_type)) {
+                return self.f32ArrayMethod(program, mc, obj_type, line, col);
+            }
             if (types.isHash(obj_type)) {
                 return self.hashMethod(program, mc, obj_type, line, col);
             }
@@ -1784,6 +1810,12 @@ pub fn exprType(self: *Checker, program: *ast.Program, e: *ast.Expr, line: u32, 
                     index.checked_element_type = .string;
                     index.string_char = true;
                     break :blk .string;
+                }
+                // `a[i]` on a Float32Array reads the f32 as a number (spec 507).
+                if (types.isF32Array(obj_type)) {
+                    index.checked_element_type = .f64;
+                    index.f32_elem = true;
+                    break :blk .f64;
                 }
                 const elem_type = types.arrayElem(obj_type) orelse {
                     const tn = types.tsName(self.arena, obj_type) catch "?";

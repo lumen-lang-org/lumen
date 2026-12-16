@@ -31,6 +31,7 @@
   <url><loc>https://lumen-lang.org/stdlib/json</loc></url>
   <url><loc>https://lumen-lang.org/stdlib/zlib</loc></url>
   <url><loc>https://lumen-lang.org/stdlib/buffer</loc></url>
+  <url><loc>https://lumen-lang.org/stdlib/float32array</loc></url>
   <url><loc>https://lumen-lang.org/stdlib/worker</loc></url>
   <!-- stdlib:end -->
   <url><loc>https://lumen-lang.org/packages</loc></url>

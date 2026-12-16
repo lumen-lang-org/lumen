@@ -65,6 +65,90 @@ pub fn emitStdioRuntime(arena: std.mem.Allocator, out: *std.ArrayListUnmanaged(u
             \\
         );
     }
+    if (program.needs_f32_array) {
+        // Float32Array (spec 507): a heap pointer over `[]const f32`, read-only,
+        // so `subarray` can share the floats. Constructors that cannot produce
+        // what was asked for (a negative length, a byte offset that is not a
+        // multiple of 4, a range past the end of the Buffer) give an empty
+        // array instead of throwing, the convention Buffer follows.
+        try out.appendSlice(arena,
+            \\pub const LumenF32Array = struct {
+            \\    data: []const f32,
+            \\    fn __wrap(d: []const f32) *LumenF32Array {
+            \\        const p = __sa().create(LumenF32Array) catch unreachable;
+            \\        p.* = .{ .data = d };
+            \\        return p;
+            \\    }
+            \\    fn length(self: *LumenF32Array) i32 {
+            \\        return @as(i32, @intCast(self.data.len));
+            \\    }
+            \\    fn subarray(self: *LumenF32Array, begin: i32, end: i32) *LumenF32Array {
+            \\        return __wrap(__f32Sub(self.data, begin, end));
+            \\    }
+            \\};
+            \\// JS subarray bounds: negative positions count from the end; both clamp.
+            \\fn __f32Sub(d: []const f32, begin: i32, end: i32) []const f32 {
+            \\    const len: i64 = @intCast(d.len);
+            \\    var b: i64 = begin;
+            \\    var e: i64 = end;
+            \\    if (b < 0) b += len;
+            \\    if (e < 0) e += len;
+            \\    b = std.math.clamp(b, 0, len);
+            \\    e = std.math.clamp(e, b, len);
+            \\    return d[@intCast(b)..@intCast(e)];
+            \\}
+            \\// Math.dot (spec 508): four vector accumulators in single precision,
+            \\// so the adds of one lane do not wait on each other. The order of
+            \\// the additions is unspecified; that is what makes this fast.
+            \\fn __f32Dot(x: []const f32, y: []const f32) f64 {
+            \\    if (x.len != y.len) return std.math.nan(f64);
+            \\    const L = comptime (std.simd.suggestVectorLength(f32) orelse 4);
+            \\    const V = @Vector(L, f32);
+            \\    var acc0: V = @splat(0);
+            \\    var acc1: V = @splat(0);
+            \\    var acc2: V = @splat(0);
+            \\    var acc3: V = @splat(0);
+            \\    var i: usize = 0;
+            \\    while (i + 4 * L <= x.len) : (i += 4 * L) {
+            \\        acc0 += @as(V, x[i..][0..L].*) * @as(V, y[i..][0..L].*);
+            \\        acc1 += @as(V, x[i + L ..][0..L].*) * @as(V, y[i + L ..][0..L].*);
+            \\        acc2 += @as(V, x[i + 2 * L ..][0..L].*) * @as(V, y[i + 2 * L ..][0..L].*);
+            \\        acc3 += @as(V, x[i + 3 * L ..][0..L].*) * @as(V, y[i + 3 * L ..][0..L].*);
+            \\    }
+            \\    while (i + L <= x.len) : (i += L) acc0 += @as(V, x[i..][0..L].*) * @as(V, y[i..][0..L].*);
+            \\    var s: f32 = @reduce(.Add, (acc0 + acc1) + (acc2 + acc3));
+            \\    while (i < x.len) : (i += 1) s += x[i] * y[i];
+            \\    return s;
+            \\}
+            \\fn __f32Alloc(n: i32) *LumenF32Array {
+            \\    const size: usize = if (n < 0) 0 else @intCast(n);
+            \\    const d = __sa().alloc(f32, size) catch unreachable;
+            \\    @memset(d, 0);
+            \\    return LumenF32Array.__wrap(d);
+            \\}
+            \\fn __f32FromF64(xs: []const f64) *LumenF32Array {
+            \\    const d = __sa().alloc(f32, xs.len) catch unreachable;
+            \\    for (xs, d) |x, *o| o.* = @floatCast(x);
+            \\    return LumenF32Array.__wrap(d);
+            \\}
+            \\fn __f32FromI32(xs: []const i32) *LumenF32Array {
+            \\    const d = __sa().alloc(f32, xs.len) catch unreachable;
+            \\    for (xs, d) |x, *o| o.* = @floatFromInt(x);
+            \\    return LumenF32Array.__wrap(d);
+            \\}
+            \\fn __f32FromBytes(buf: anytype, offset: i32, count: i32) *LumenF32Array {
+            \\    const bytes: []const u8 = buf.data;
+            \\    if (offset < 0 or count < 0 or @rem(offset, 4) != 0) return LumenF32Array.__wrap(&.{});
+            \\    const o: usize = @intCast(offset);
+            \\    const n: usize = @intCast(count);
+            \\    if (o + n * 4 > bytes.len) return LumenF32Array.__wrap(&.{});
+            \\    const d = __sa().alloc(f32, n) catch unreachable;
+            \\    for (d, 0..) |*f, i| f.* = @bitCast(std.mem.readInt(u32, bytes[o + i * 4 ..][0..4], .little));
+            \\    return LumenF32Array.__wrap(d);
+            \\}
+            \\
+        );
+    }
     if (program.needs_buffer) {
         // Buffer (spec 056): a dedicated heap-pointer type over `[]const u8`,
         // built the same way Map/Set/ReadableStream are -- allocated via

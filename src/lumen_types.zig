@@ -56,6 +56,7 @@ pub const Type = union(enum) {
     http_stream_type, // HttpStream (http.stream)  ->  *LumenHttpStream (heap pointer)
     response_writer_type, // ResponseWriter (http.createServer's streaming handler arg)  ->  *LumenResponseWriter (pointer)
     buffer_type, // Buffer (Buffer.from/Buffer.alloc)  ->  *LumenBuffer (heap pointer)
+    f32_array_type, // Float32Array (spec 507)  ->  *LumenF32Array (heap pointer over []const f32)
     hash_type, // Hash (crypto.createHash)  ->  *LumenHash (heap pointer)
     hmac_type, // Hmac (crypto.createHmac)  ->  *LumenHmac (heap pointer)
     tuple_type: []const Type, // [A, B, ...]  ->  struct { @"0": A, @"1": B, ... }
@@ -144,6 +145,7 @@ fn mangle(arena: std.mem.Allocator, t: Type) error{OutOfMemory}![]const u8 {
         .http_stream_type => "httpstream",
         .response_writer_type => "responsewriter",
         .buffer_type => "buffer",
+        .f32_array_type => "f32array",
         .hash_type => "hash",
         .hmac_type => "hmac",
         .promise_type => |inner| try std.fmt.allocPrint(arena, "prom_{s}", .{try mangle(arena, inner.*)}),
@@ -315,6 +317,7 @@ pub fn same(a: Type, b: Type) bool {
         .http_stream_type => b == .http_stream_type,
         .response_writer_type => b == .response_writer_type,
         .buffer_type => b == .buffer_type,
+        .f32_array_type => b == .f32_array_type,
         .hash_type => b == .hash_type,
         .hmac_type => b == .hmac_type,
         .promise_type => |a_e| switch (b) {
@@ -405,6 +408,10 @@ pub fn isResponseWriter(t: Type) bool {
 
 pub fn isBuffer(t: Type) bool {
     return t == .buffer_type;
+}
+
+pub fn isF32Array(t: Type) bool {
+    return t == .f32_array_type;
 }
 
 pub fn isHash(t: Type) bool {
@@ -515,6 +522,7 @@ pub fn toAnnotation(arena: std.mem.Allocator, t: Type) error{OutOfMemory}!?[]con
         .http_stream_type => "HttpStream",
         .response_writer_type => "ResponseWriter",
         .buffer_type => "Buffer",
+        .f32_array_type => "Float32Array",
         .hash_type => "Hash",
         .hmac_type => "Hmac",
         .promise_type => |inner| blk: {
@@ -673,6 +681,7 @@ pub fn tsName(arena: std.mem.Allocator, t: Type) ![]const u8 {
         .http_stream_type => "HttpStream",
         .response_writer_type => "ResponseWriter",
         .buffer_type => "Buffer",
+        .f32_array_type => "Float32Array",
         .hash_type => "Hash",
         .hmac_type => "Hmac",
         .promise_type => |inner| try std.fmt.allocPrint(arena, "Promise<{s}>", .{try tsName(arena, inner.*)}),
@@ -726,6 +735,7 @@ pub fn zigName(arena: std.mem.Allocator, t: Type) ![]const u8 {
         .http_stream_type => "*LumenHttpStream",
         .response_writer_type => "*LumenResponseWriter",
         .buffer_type => "*LumenBuffer",
+        .f32_array_type => "*LumenF32Array",
         .hash_type => "*LumenHash",
         .hmac_type => "*LumenHmac",
         .promise_type => |inner| try std.fmt.allocPrint(arena, "*LumenPromise({s})", .{try zigName(arena, inner.*)}),

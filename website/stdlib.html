@@ -210,6 +210,10 @@
       <span class="pkg-name">Buffer</span>
       <span class="pkg-summary">Buffer.from, Buffer.alloc, .length, .toString, …</span>
     </a>
+    <a class="pkg" href="/stdlib/float32array">
+      <span class="pkg-name">Float32Array</span>
+      <span class="pkg-summary">new Float32Array, Float32Array.from, a.length, a.subarray</span>
+    </a>
     <a class="pkg" href="/stdlib/worker">
       <span class="pkg-name">worker_threads</span>
       <span class="pkg-summary"></span>
@@ -242,7 +246,8 @@
     <tr><td><code>Math.clamp(n, lo, hi)</code></td><td>(number, number, number) → number</td></tr>
     <tr><td><code>Math.sqrt(n)</code></td><td>number → number</td></tr>
     <tr><td><code>Math.floor(n)</code> · <code>Math.ceil(n)</code> · <code>Math.round(n)</code> · <code>Math.trunc(n)</code></td><td>number → int</td></tr>
-    <tr><td><code>Math.pow(base, exp)</code></td><td>(number, number) → number</td></tr>
+    <tr><td><code>Math.pow(base, exp)</code></td><td>(number, number) → number (integer and float arguments may be mixed)</td></tr>
+    <tr><td><code>Math.dot(a, b)</code></td><td>(<code>Float32Array</code>, <code>Float32Array</code>) → number &mdash; the dot product, vectorized. <strong>Not in JavaScript</strong>: it adds in single precision in an unspecified order, which is what makes it fast; the last digits can differ from a left-to-right loop. Different lengths give <code>NaN</code>. See <a href="#float32array">Float32Array</a>.</td></tr>
     <tr><td><code>Math.imul(a, b)</code></td><td>(int, int) → int (32-bit wrapping multiply)</td></tr>
     <tr><td><code>Math.clz32(x)</code></td><td>int → int (count leading zero bits in 32-bit)</td></tr>
     <tr><td><code>Math.fround(x)</code></td><td>number → number (round to nearest 32-bit float)</td></tr>
@@ -2338,6 +2343,29 @@ console.log(b.readInt32LE(4)); // -2</code></pre>
 console.log(b.readFloatLE(0)); // 1.5
 console.log(b.readFloatLE(4)); // 0.10000000149011612 -- 0.1 as float32 stores it</code></pre>
   </div>
+
+  <h4 id="float32array">Float32Array</h4>
+  <p class="stability-note stability-experimental">Experimental &mdash;
+  new, conformance-covered.</p>
+  <p class="sub">Numbers stored in 32 bits and read as <code>number</code>:
+  half the memory of a <code>number[]</code>, and the input
+  <code>Math.dot</code> takes. For large blocks of floats such as model weights,
+  images or audio. <strong>Read-only</strong>: like every Lumen array it cannot
+  be written to with <code>a[i] = v</code>, which is why <code>subarray</code>
+  can share the floats instead of copying them. It is not a
+  <code>number[]</code>: index it, or convert it with a loop.</p>
+  <table>
+    <tr><th>API</th><th>Type</th></tr>
+    <tr><td><code>new Float32Array(n)</code></td><td>int → <code>Float32Array</code> of <code>n</code> zeros</td></tr>
+    <tr><td><code>new Float32Array(buf, byteOffset, length)</code></td><td>(<code>Buffer</code>, int, int) → <code>Float32Array</code> &mdash; little-endian floats read from the bytes. <strong>Deviation from Node</strong>: Node takes <code>buf.buffer</code> and makes a view; Lumen takes the <code>Buffer</code> and copies. A misaligned offset or a range past the end gives an empty array rather than a <code>RangeError</code>.</td></tr>
+    <tr><td><code>Float32Array.from(xs)</code></td><td><code>number[]</code> | <code>int[]</code> → <code>Float32Array</code> (each value rounded to the nearest float32)</td></tr>
+    <tr><td><code>a.length</code> · <code>a[i]</code></td><td>int · number (widened exactly: <code>0.1</code> reads back as <code>0.10000000149011612</code>)</td></tr>
+    <tr><td><code>a.subarray(begin, end?)</code></td><td>→ <code>Float32Array</code> sharing the same floats (negative positions count from the end)</td></tr>
+  </table>
+<pre><code class="lumen">const w = Float32Array.from([1, 2, 3, 4, 5, 6]);
+const x = Float32Array.from([1, 0, 1]);
+console.log(Math.dot(w.subarray(0, 3), x)); // 4
+console.log(Math.dot(w.subarray(3), x));    // 10</code></pre>
 
   <h4 id="worker">worker_threads</h4>
   <p class="stability-note stability-experimental">Experimental &mdash;

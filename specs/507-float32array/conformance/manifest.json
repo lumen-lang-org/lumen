@@ -1,0 +1,29 @@
+{
+  "feature": "507-float32array",
+  "cases": [
+    {
+      "id": "float32array.valid.basics",
+      "source": "../examples/valid/float32array.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "4 1.5 0.10000000149011612 2\n3 0\n6\n2 0.10000000149011612 -0.25\n0 0\n2 0.10000000149011612 -2\n2 -2 0\n3.600000001490116" }
+    },
+    {
+      "id": "float32array.invalid.from-strings",
+      "source": "../examples/invalid/from-strings.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "type mismatch" }
+    },
+    {
+      "id": "float32array.invalid.unknown-method",
+      "source": "../examples/invalid/unknown-method.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "type mismatch" }
+    },
+    {
+      "id": "float32array.invalid.arg-count",
+      "source": "../examples/invalid/arg-count.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "wrong number of arguments" }
+    }
+  ]
+}

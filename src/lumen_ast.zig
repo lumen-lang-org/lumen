@@ -612,6 +612,7 @@ pub const Program = struct {
     needs_set: bool = false,
     needs_event_emitter: bool = false,
     needs_buffer: bool = false,
+    needs_f32_array: bool = false, // Float32Array (spec 507) and Math.dot (spec 508)
     // crypto.createHash/createHmac streaming builder objects (spec 060):
     // gates the LumenHash/LumenHmac runtime block, emitted after (and
     // requiring) needs_buffer, since .digest() returns Buffer.
@@ -661,7 +662,7 @@ pub const Expr = union(enum) {
     template: []TemplatePart, // `text ${expr} ...`
     obj: []FieldInit,
     field: struct { obj: *Expr, name: []const u8, builtin: ?FieldBuiltin = null, enum_value: ?EnumValue = null, optional_chain: bool = false, chain_field_type: ?types.Type = null, class_name: ?[]const u8 = null, is_static: bool = false, is_getter: bool = false, builtin_const: ?[]const u8 = null, unwrap: bool = false }, // builtin_const: a namespace constant (e.g. Math.PI) emitted as a raw Zig f64 literal
-    index: struct { obj: *Expr, value: *Expr, checked_element_type: ?types.Type = null, tuple_index: ?usize = null, optional_chain: bool = false, chain_result_type: ?types.Type = null, string_char: bool = false }, // string_char: `s[i]` on a string, emits the 1-byte substring
+    index: struct { obj: *Expr, value: *Expr, checked_element_type: ?types.Type = null, tuple_index: ?usize = null, optional_chain: bool = false, chain_result_type: ?types.Type = null, string_char: bool = false, f32_elem: bool = false }, // string_char: `s[i]` on a string, emits the 1-byte substring; f32_elem: `a[i]` on a Float32Array, widens the f32 to number (spec 507)
     call: struct { name: []const u8, args: []*Expr, emit_name: ?[]const u8 = null, is_closure: bool = false, type_args: [][]const u8 = &.{}, ffi_string_args: []bool = &.{}, ffi_string_return: bool = false, ref_args: []bool = &.{}, is_into_call: bool = false, is_global_parse: bool = false }, // builtin / user / function-value call; type_args from explicit f<T>(...). ffi_* mark a call to an `extern function` so the FFI string marshalling glue is emitted. ref_args[i] true emits `&arg` for a by-reference (`Ref<T>`) parameter. is_into_call: a builder call appended into an accumulator -> emit `f__into(dest, args)`.
     optional_call: struct { callee: *Expr, args: []*Expr, optional_chain: bool = false, chain_result_type: ?types.Type = null }, // `a?.()` (spec 062) -- calling a possibly-null closure value directly, no name involved. callee's static type must be `optional` wrapping `func_type`; short-circuits to null like `a?.b`/`a?.[i]`.
     static_call: StaticCall,
