@@ -548,6 +548,17 @@ pub fn exprType(self: *Checker, program: *ast.Program, e: *ast.Expr, line: u32, 
                         return opt;
                     }
                 }
+                // `cond ? parseInt(s) : 256` — one branch `T | null`, the other
+                // a plain `T`: the result is `T | null`, the type that holds
+                // both. The plain branch is wrapped by the same `?T` cast.
+                if (then_type == .optional and types.same(then_type.optional.*, else_type)) {
+                    ternary.result_type = then_type;
+                    return then_type;
+                }
+                if (else_type == .optional and types.same(else_type.optional.*, then_type)) {
+                    ternary.result_type = else_type;
+                    return else_type;
+                }
                 // One branch `i32[]`, the other `number[]` (`f64[]`): widen the
                 // integer array to `f64[]` so both branches share a type (spec
                 // 415), mirroring the assignment-position widening.

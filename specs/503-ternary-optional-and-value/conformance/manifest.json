@@ -1,0 +1,11 @@
+{
+  "feature": "503-ternary-optional-and-value",
+  "cases": [
+    {
+      "id": "ternary-optional.valid.mixed",
+      "source": "../examples/valid/mixed.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "5 256 7 -1" }
+    }
+  ]
+}
