@@ -1,0 +1,11 @@
+{
+  "feature": "514-user-function-namespace",
+  "cases": [
+    {
+      "id": "namespace.valid.ordinary-names",
+      "source": "../examples/valid/ordinary-names.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "2 3 3 8 4 8 [2, 4] 1" }
+    }
+  ]
+}

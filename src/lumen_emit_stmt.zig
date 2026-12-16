@@ -452,6 +452,11 @@ pub fn emitStmtWithThrow(stmt: *const Stmt, decls: *std.ArrayListUnmanaged(u8), 
                 try decls.print(arena, "{s}: {s}", .{ analysis.paramName(param), emit_mod.externZigName(param.checked_type orelse return error.ParseError, arena) });
             }
             try decls.print(arena, ") {s};\n", .{emit_mod.externZigName(decl.checked_return_type orelse return error.ParseError, arena)});
+            // The C symbol keeps its own name; Lumen code reaches it through the
+            // same `__lumen_user_` spelling as any other top-level function
+            // (spec 514), so call sites need not know which kind it is.
+            const alias = try emit_mod.safeGlobalName(arena, decl.name);
+            if (!std.mem.eql(u8, alias, decl.name)) try decls.print(arena, "const {s} = {s};\n", .{ alias, decl.name });
         },
         .class_decl => |*c| {
             if (c.type_params.len > 0) return; // generic template: only specializations emit

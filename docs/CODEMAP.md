@@ -67,9 +67,9 @@ protocol:18, Application:24, collect:34, parseAlone:76, describeSource:85
 ## src/lumen_diag.zig (11 lines)
 CompileError:1, Diag:7, LineOrigin:11
 
-## src/lumen_emit.zig (1886 lines)
+## src/lumen_emit.zig (1873 lines)
 Code generation -- the final stage: typed AST -> Zig source text.
-emitStmt:46, emitStmtWithThrow:47, SourceLoc:55, externZigName:57, emitFieldName:100, emitStrLit:108, suffixGeneratedLocals:176, TempScope:224, emitExpr:240, CompileOptions:1472, g_program:1504, g_options:1521, g_temp_seq:1527, g_async_inner:1537, g_dest_acc:1543, g_cur_into_acc:1544, g_throw_target:1550, g_fn_can_error:1551, emitThrowingCallPrefix:1556, emitThrowingCallSuffix:1566, safeGlobalName:1580, MODULE_SELF:1614, g_cur_class:1619, moduleScopedName:1656, findClass:1685, MODULE_INIT_FN:1733, emitProgram:1776
+emitStmt:46, emitStmtWithThrow:47, SourceLoc:55, externZigName:57, emitFieldName:100, emitStrLit:108, suffixGeneratedLocals:176, TempScope:224, emitExpr:240, CompileOptions:1472, g_program:1504, g_options:1521, g_temp_seq:1527, g_async_inner:1537, g_dest_acc:1543, g_cur_into_acc:1544, g_throw_target:1550, g_fn_can_error:1551, emitThrowingCallPrefix:1556, emitThrowingCallSuffix:1566, safeGlobalName:1580, MODULE_SELF:1601, g_cur_class:1606, moduleScopedName:1643, findClass:1672, MODULE_INIT_FN:1720, emitProgram:1763
 
 ## src/lumen_emit_analysis.zig (449 lines)
 Small static-analysis helpers used while emitting statements and class
@@ -87,7 +87,7 @@ collectChain:30, zeroValue:49, emitClass:63, emitClassMethod:325, emitSuperCopie
 Codegen for `.static_call` expressions -- `Math.*`, `String.*`,
 emitStaticCall:12
 
-## src/lumen_emit_stmt.zig (1200 lines)
+## src/lumen_emit_stmt.zig (1205 lines)
 Statement codegen -- the `Stmt`-union counterpart of `emitExpr`.
 emitStmt:158, emitAssignExpr:162, bodyHasSwitchBreak:235, emitSwitchCaseMatch:301, stmtDiverges:323, emitBody:332, emitStmtWithThrow:339
 
@@ -292,4 +292,4 @@ One folder per shipped slice (`specs/NNN-name/spec.md`):
 502-for-of-string-characters 503-ternary-optional-and-value 504-math-pow-mixed-numeric 
 505-nested-accumulators 506-readfilesync-large-files 507-float32array 508-math-dot 
 509-gc-pointer-free-memory 510-map-set-hash-index 511-compile-cache-and-strip 512-worker-map 
-513-switch-case-bodies 
+513-switch-case-bodies 514-user-function-namespace 

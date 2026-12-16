@@ -1578,29 +1578,16 @@ pub fn emitThrowingCallSuffix(w: *std.ArrayListUnmanaged(u8), arena: std.mem.All
 /// `std`, `xev`, `builtin`) emits under a prefixed name; stack-trace frames
 /// and diagnostics keep the source name (spec 246).
 pub fn safeGlobalName(arena: std.mem.Allocator, name: []const u8) CompileError![]const u8 {
-    const eq = std.mem.eql;
-    // A user global function whose name is a Zig keyword can't be emitted bare,
-    // and one that matches a generated runtime helper's parameter name (`name`,
-    // `value`, ...) would be shadowed by that parameter ("shadows declaration").
-    // A third class: `net`'s and `fs`'s async runtime helpers each spawn a
-    // worker-thread task through a small local struct (`lumen_runtime_net.zig`,
-    // `lumen_runtime_fs.zig`) whose callback method is a bare `run`/`work`
-    // declaration. That struct is still nested inside the file's top-level
-    // container, so a user's own top-level `run`/`work` is visible from
-    // inside it too -- the same "ambiguous reference" a class method sharing a
-    // module-level name produces (spec 489), just from the runtime's own
-    // generated code instead of a user class (issue #29). All three classes
-    // are renamed to a reserved prefix; call sites, function-ref wrappers, and
-    // the declaration all route through this function, so the rename stays
-    // consistent.
-    if (isZigReservedField(name)) {
-        return std.fmt.allocPrint(arena, "__lumen_user_{s}", .{name});
-    }
-    const collide = [_][]const u8{ "main", "std", "xev", "builtin", "cb", "chunk", "data", "encoding", "i", "key", "name", "other", "start", "v", "value", "bytes", "ctx", "io", "t", "self", "Self", "run", "work" };
-    for (collide) |c| {
-        if (eq(u8, name, c)) return std.fmt.allocPrint(arena, "__lumen_user_{s}", .{name});
-    }
-    return name;
+    // Every user top-level function is emitted as `__lumen_user_<name>`. The
+    // generated runtime lives in the same Zig file, and its helpers are full
+    // of ordinary parameter and local names (`a`, `len`, `f`, `cb`, `run`,
+    // ...). Zig rejects a local that shadows a file-level declaration, so a
+    // user function sharing any of them broke the build. This used to be a
+    // list of known collisions, which grew each time a helper chose a new
+    // name; a separate namespace for user code ends that. Names the compiler
+    // itself generates (`__...`) are already out of the user's namespace.
+    if (std.mem.startsWith(u8, name, "__")) return name;
+    return std.fmt.allocPrint(arena, "__lumen_user_{s}", .{name});
 }
 
 /// The generated alias for the file's own namespace: `const __lumen_mod =

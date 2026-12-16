@@ -2969,7 +2969,7 @@ fn reactorWrappers(arena: std.mem.Allocator, names: []const []const u8) ![]const
             arena,
             "export fn __lumen_call_{s}(__p: u32, __n: u32) u32 {{\n" ++
                 "    _ = __sa_arena.reset(.retain_capacity);\n" ++
-                "    const __r = {s}(@as([*]const u8, @ptrFromInt(@as(usize, __p)))[0..@as(usize, __n)]);\n" ++
+                "    const __r = __lumen_user_{s}(@as([*]const u8, @ptrFromInt(@as(usize, __p)))[0..@as(usize, __n)]);\n" ++
                 "    __lumen_out_len_val = @intCast(__r.len);\n" ++
                 "    return @intCast(@intFromPtr(__r.ptr));\n" ++
                 "}}\n",
