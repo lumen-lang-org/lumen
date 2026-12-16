@@ -1,0 +1,11 @@
+{
+  "feature": "505-nested-accumulators",
+  "cases": [
+    {
+      "id": "nested-accumulators.valid.loop-bodies",
+      "source": "../examples/valid/nested.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "0 | 0,1 | 0,1,2\n4 2 4 6 8\naabb\nccdd\n10\n12\n0,100\n3998000" }
+    }
+  ]
+}

@@ -535,7 +535,7 @@ pub fn markAccumulators(stmts: []Stmt, params: []const ast.FunctionParam, arena:
             }
         }
     }
-    for (stmts) |*s| try accRecurseFns(s, arena);
+    for (stmts) |*s| try accRecurseFns(s, params, arena);
 }
 
 fn accIsEmptyArray(e: *const Expr) bool {
@@ -558,29 +558,36 @@ fn accParamHas(params: []const ast.FunctionParam, name: []const u8) bool {
     for (params) |p| if (std.mem.eql(u8, p.name, name)) return true;
     return false;
 }
-fn accRecurseFns(stmt: *Stmt, arena: std.mem.Allocator) CompileError!void {
+/// Look for accumulators in the bodies nested inside `stmt`. A function or
+/// method body is a new scope with its own parameters. A loop, `if`, `try`,
+/// `defer` or block body is analyzed as a scope of its own too: a `let` is
+/// block-scoped, so a builder declared there (`let scores = []` inside a
+/// `for`) has every use inside that body, and the same checks apply. Until
+/// spec 505 only top-level declarations of a function body were considered,
+/// so every list built inside a loop body copied itself on each append.
+fn accRecurseFns(stmt: *Stmt, params: []const ast.FunctionParam, arena: std.mem.Allocator) CompileError!void {
     switch (stmt.*) {
         .function_decl => |*fd| try markAccumulators(fd.body, fd.params, arena),
         .class_decl => |*cd| {
             for (cd.methods) |*m| try markAccumulators(m.body, m.params, arena);
             try markAccumulators(cd.ctor_body, cd.ctor_params, arena);
         },
-        .while_stmt => |*w| for (w.body) |*b| try accRecurseFns(b, arena),
-        .do_while_stmt => |*w| for (w.body) |*b| try accRecurseFns(b, arena),
-        .for_stmt => |*f| for (f.body) |*b| try accRecurseFns(b, arena),
-        .for_of_stmt => |*f| for (f.body) |*b| try accRecurseFns(b, arena),
-        .for_in_stmt => |*f| for (f.body) |*b| try accRecurseFns(b, arena),
+        .while_stmt => |*w| try markAccumulators(w.body, params, arena),
+        .do_while_stmt => |*w| try markAccumulators(w.body, params, arena),
+        .for_stmt => |*f| try markAccumulators(f.body, params, arena),
+        .for_of_stmt => |*f| try markAccumulators(f.body, params, arena),
+        .for_in_stmt => |*f| try markAccumulators(f.body, params, arena),
         .if_stmt => |*b| {
-            for (b.then_body) |*x| try accRecurseFns(x, arena);
-            if (b.else_body) |eb| for (eb) |*x| try accRecurseFns(x, arena);
+            try markAccumulators(b.then_body, params, arena);
+            if (b.else_body) |eb| try markAccumulators(eb, params, arena);
         },
         .try_stmt => |*t| {
-            for (t.try_body) |*x| try accRecurseFns(x, arena);
-            for (t.catch_body) |*x| try accRecurseFns(x, arena);
-            if (t.finally_body) |fb| for (fb) |*x| try accRecurseFns(x, arena);
+            try markAccumulators(t.try_body, params, arena);
+            try markAccumulators(t.catch_body, params, arena);
+            if (t.finally_body) |fb| try markAccumulators(fb, params, arena);
         },
-        .defer_stmt => |*d| for (d.body) |*b| try accRecurseFns(b, arena),
-        .block_stmt => |*b| for (b.body) |*x| try accRecurseFns(x, arena),
+        .defer_stmt => |*d| try markAccumulators(d.body, params, arena),
+        .block_stmt => |*b| try markAccumulators(b.body, params, arena),
         else => {},
     }
 }

@@ -387,6 +387,11 @@ pub fn build(b: *std.Build) void {
     conformance_cmd_492.addArg("specs/492-map-set-thread-safety/conformance/manifest.json");
     conformance_cmd_492.addArg("zig-out/bin/lumen");
 
+    const conformance_cmd_505 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_505.step.dependOn(b.getInstallStep());
+    conformance_cmd_505.addArg("specs/505-nested-accumulators/conformance/manifest.json");
+    conformance_cmd_505.addArg("zig-out/bin/lumen");
+
     const conformance_step = b.step("conformance", "Run Lumen manifest conformance cases");
     conformance_step.dependOn(&conformance_cmd.step);
     conformance_step.dependOn(&conformance_cmd_482.step);
@@ -443,4 +448,5 @@ pub fn build(b: *std.Build) void {
     conformance_step.dependOn(&conformance_cmd_502.step);
     conformance_step.dependOn(&conformance_cmd_503.step);
     conformance_step.dependOn(&conformance_cmd_504.step);
+    conformance_step.dependOn(&conformance_cmd_505.step);
 }
