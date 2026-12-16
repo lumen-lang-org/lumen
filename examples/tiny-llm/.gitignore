@@ -1,0 +1,4 @@
+# Downloaded by fetch-model.sh
+*.bin
+# Built by lumen compile
+/llm

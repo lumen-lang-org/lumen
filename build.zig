@@ -362,6 +362,26 @@ pub fn build(b: *std.Build) void {
     conformance_cmd_489.addArg("specs/489-method-and-module-function-names/conformance/manifest.json");
     conformance_cmd_489.addArg("zig-out/bin/lumen");
 
+    const conformance_cmd_501 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_501.step.dependOn(b.getInstallStep());
+    conformance_cmd_501.addArg("specs/501-buffer-read-numbers/conformance/manifest.json");
+    conformance_cmd_501.addArg("zig-out/bin/lumen");
+
+    const conformance_cmd_502 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_502.step.dependOn(b.getInstallStep());
+    conformance_cmd_502.addArg("specs/502-for-of-string-characters/conformance/manifest.json");
+    conformance_cmd_502.addArg("zig-out/bin/lumen");
+
+    const conformance_cmd_503 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_503.step.dependOn(b.getInstallStep());
+    conformance_cmd_503.addArg("specs/503-ternary-optional-and-value/conformance/manifest.json");
+    conformance_cmd_503.addArg("zig-out/bin/lumen");
+
+    const conformance_cmd_504 = b.addRunArtifact(conformance_runner);
+    conformance_cmd_504.step.dependOn(b.getInstallStep());
+    conformance_cmd_504.addArg("specs/504-math-pow-mixed-numeric/conformance/manifest.json");
+    conformance_cmd_504.addArg("zig-out/bin/lumen");
+
     const conformance_step = b.step("conformance", "Run Lumen manifest conformance cases");
     conformance_step.dependOn(&conformance_cmd.step);
     conformance_step.dependOn(&conformance_cmd_482.step);
@@ -413,4 +433,8 @@ pub fn build(b: *std.Build) void {
     conformance_step.dependOn(&conformance_cmd_477.step);
     conformance_step.dependOn(&conformance_cmd_478.step);
     conformance_step.dependOn(&conformance_cmd_481.step);
+    conformance_step.dependOn(&conformance_cmd_501.step);
+    conformance_step.dependOn(&conformance_cmd_502.step);
+    conformance_step.dependOn(&conformance_cmd_503.step);
+    conformance_step.dependOn(&conformance_cmd_504.step);
 }

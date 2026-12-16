@@ -24,9 +24,9 @@ ensureAssignable:19, castAllowed:392, recordConverter:413
 Class member resolution: field/method/accessor lookup across the
 classField:27, resolveField:34, resolveStaticField:46, resolveMethod:60, resolveStaticMethod:72, resolveAccessor:84, isSubclassOf:97, checkVisibility:109, visibilityOk:125
 
-## src/lumen_check_expr.zig (2415 lines)
+## src/lumen_check_expr.zig (2426 lines)
 Expression type-checking -- `exprType` is the heart of the checker: given
-checkCbArg:31, wrapStringify:41, wrapFloat:88, exprType:96, fieldType:2394
+checkCbArg:31, wrapStringify:41, wrapFloat:88, exprType:96, fieldType:2405
 
 ## src/lumen_check_generics.zig (749 lines)
 Generic function/class/type-alias specialization (monomorphization).
@@ -36,13 +36,13 @@ isGenericTemplateStmt:31, appendStmt:41, isIdentChar:50, substAnnotation:57, ann
 `Class.*` — the three things the compiler knows about a class that a
 namespace:32, classMetaCall:37
 
-## src/lumen_check_methods.zig (1344 lines)
+## src/lumen_check_methods.zig (1357 lines)
 Type-checking for stdlib *instance* methods: methods called on a value of
-cbParamsMatch:19, arrayMethod:38, mapMethod:483, setMethod:574, eventEmitterMethod:642, readableStreamMethod:718, writableStreamMethod:755, socketMethod:787, childProcessMethod:827, httpStreamMethod:874, responseWriterMethod:947, bufferMethod:1000, numberInstanceMethod:1057, stringMethod:1137, hashMethod:1289, hmacMethod:1318
+cbParamsMatch:19, arrayMethod:38, mapMethod:483, setMethod:574, eventEmitterMethod:642, readableStreamMethod:718, writableStreamMethod:755, socketMethod:787, childProcessMethod:827, httpStreamMethod:874, responseWriterMethod:947, bufferMethod:1000, numberInstanceMethod:1070, stringMethod:1150, hashMethod:1302, hmacMethod:1331
 
-## src/lumen_check_stdlib.zig (1539 lines)
+## src/lumen_check_stdlib.zig (1545 lines)
 Type-checking for stdlib/builtin calls: `Math.*`, `String.*`, `Array.*`,
-staticCallType:32, numberCallType:62, workerCallType:128, bufferCallType:163, cryptoCallType:224, zlibCallType:484, urlCallType:512, assertCallType:577, dateCallType:618, timeCallType:633, httpCallType:648, netCallType:826, jsonCallType:873, jsonSerializable:955, registerLumenHttpResponse:973, registerLumenHttpRequest:995, promiseCallType:1016, mathCallType:1088, stringCallType:1340, arrayCallType:1406
+staticCallType:32, numberCallType:62, workerCallType:128, bufferCallType:163, cryptoCallType:224, zlibCallType:484, urlCallType:512, assertCallType:577, dateCallType:618, timeCallType:633, httpCallType:648, netCallType:826, jsonCallType:873, jsonSerializable:955, registerLumenHttpResponse:973, registerLumenHttpRequest:995, promiseCallType:1016, mathCallType:1088, stringCallType:1346, arrayCallType:1412
 
 ## src/lumen_check_stdlib_os.zig (1427 lines)
 Type-checking for the OS-facing stdlib namespaces: `fs.*`, `path.*`,
@@ -87,7 +87,7 @@ collectChain:30, zeroValue:49, emitClass:63, emitClassMethod:325, emitSuperCopie
 Codegen for `.static_call` expressions -- `Math.*`, `String.*`,
 emitStaticCall:12
 
-## src/lumen_emit_stmt.zig (1192 lines)
+## src/lumen_emit_stmt.zig (1197 lines)
 Statement codegen -- the `Stmt`-union counterpart of `emitExpr`.
 emitStmt:158, emitAssignExpr:162, bodyHasSwitchBreak:235, emitSwitchCaseMatch:298, stmtDiverges:320, emitBody:329, emitStmtWithThrow:336
 
@@ -123,9 +123,9 @@ emitFsRuntime:14
 Runtime prelude codegen for the network surface: the `http` client
 emitNetRuntime:14
 
-## src/lumen_runtime_os.zig (1055 lines)
+## src/lumen_runtime_os.zig (1066 lines)
 Runtime prelude codegen for stdio/process/OS surfaces: process
-emitStdioRuntime:14, emitOsCryptoRuntime:472
+emitStdioRuntime:14, emitOsCryptoRuntime:483
 
 ## src/lumen_types.zig (734 lines)
 The type system.
@@ -288,4 +288,5 @@ One folder per shipped slice (`specs/NNN-name/spec.md`):
 490-net-server-concurrency 491-fs-append-real-append 491-version-stamping 492-map-set-thread-safety 
 492-readfilesync-shrink-abort 493-static-and-cross-target-builds 494-http-stream-write 
 495-http-stream-read 496-http-stream-read-tls 497-library-search-path 
-498-runtime-event-loop-backend 499-must-use 500-json-parse-open 
+498-runtime-event-loop-backend 499-must-use 500-json-parse-open 501-buffer-read-numbers 
+502-for-of-string-characters 503-ternary-optional-and-value 504-math-pow-mixed-numeric 
