@@ -12,9 +12,9 @@ isBuiltinMarker:1013, main:3495
 The Abstract Syntax Tree -- the data structure shared by the parser, the
 FieldInit:21, Visibility:23, DecoratorArg:28, Decorator:45, TypeField:52, EnumValue:65, EnumMember:67, EnumDecl:73, TypeDecl:81, FunctionParam:113, ExternDecl:149, ClassDecl:158, MemberAssign:180, Accessor:193, FunctionDecl:195, VarDecl:229, UsingDecl:255, DestructBinding:271, DestructureDecl:281, Assign:292, ConsoleLog:310, WhileStmt:320, DoWhileStmt:328, ForStmt:336, ForOfStmt:350, ForInStmt:373, IfStmt:385, SwitchCase:393, SwitchStmt:400, ExprStmt:413, ReturnStmt:419, ThrowStmt:426, TryStmt:432, ControlStmt:445, DeferStmt:453, TestDecl:459, SuperCtor:468, StaticCall:475, Stmt:493, BlockStmt:526, Program:532, Expr:632, FieldBuiltin:671, Capture:681, ArrowExpr:685, TemplatePart:700
 
-## src/lumen_check.zig (1914 lines)
+## src/lumen_check.zig (1916 lines)
 The type checker -- stage 3, between parsing and codegen.
-classImplements:74, hasMustUse:110, Checker:148, refInner:1866, isAddressable:1878, isCSafe:1886, findField:1893, checkProgram:1900
+classImplements:74, hasMustUse:110, Checker:148, refInner:1868, isAddressable:1880, isCSafe:1888, findField:1895, checkProgram:1902
 
 ## src/lumen_check_assign.zig (429 lines)
 Assignability and cast checking: "can a value of type X be used where Y is
@@ -32,7 +32,7 @@ checkCbArg:31, wrapStringify:41, wrapFloat:88, exprType:96, fieldType:2405
 Generic function/class/type-alias specialization (monomorphization).
 isGenericTemplateStmt:31, appendStmt:41, isIdentChar:50, substAnnotation:57, annotationMentions:85, annTag:99, mangledName:115, splitTypeArgs:128, resolveExplicitTypeArgs:151, inferTypeArgs:165, unifyAnnotation:263, specializeFunction:441, specializeClass:494, specializeType:574, substCur:598, cloneBody:603, cloneExpr:609, cloneVarDecl:701, cloneAssign:706, cloneStmt:710
 
-## src/lumen_check_meta.zig (537 lines)
+## src/lumen_check_meta.zig (538 lines)
 `Class.*` — the three things the compiler knows about a class that a
 namespace:32, classMetaCall:37
 
@@ -99,9 +99,9 @@ analyze:422
 The lexer (tokenizer) -- stage 1 of the compiler.
 Regex:19, Tok:21, Lexer:35
 
-## src/lumen_opt.zig (702 lines)
+## src/lumen_opt.zig (709 lines)
 Optimization passes over the AST -- the "allocate less" passes.
-collectStrConcat:35, collectDestPassable:111, markBuilderParts:147, markAccumulators:519, exprUsesName:590, bodyUsesName:657
+collectStrConcat:35, collectDestPassable:111, markBuilderParts:147, markAccumulators:519, exprUsesName:597, bodyUsesName:664
 
 ## src/lumen_parser.zig (1179 lines)
 The parser -- stage 2 of the compiler.
@@ -290,3 +290,4 @@ One folder per shipped slice (`specs/NNN-name/spec.md`):
 495-http-stream-read 496-http-stream-read-tls 497-library-search-path 
 498-runtime-event-loop-backend 499-must-use 500-json-parse-open 501-buffer-read-numbers 
 502-for-of-string-characters 503-ternary-optional-and-value 504-math-pow-mixed-numeric 
+505-nested-accumulators 
