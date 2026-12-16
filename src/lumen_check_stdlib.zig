@@ -1241,15 +1241,21 @@ pub fn mathCallType(self: *Checker, program: *ast.Program, call: *ast.StaticCall
         }
         const base_type = self.exprType(program, call.args[0], line, col) orelse return null;
         const exp_type = self.exprType(program, call.args[1], line, col) orelse return null;
-        // Same-type requirement as max/min: simpler than tracking two
-        // independent arg types just to decide each one's int-to-f64
-        // conversion, and Node's Math.pow doesn't distinguish int vs float
-        // arguments anyway (there's only "number").
-        if (!types.isNumeric(base_type) or !types.same(base_type, exp_type)) {
+        if (!types.isNumeric(base_type) or !types.isNumeric(exp_type)) {
             _ = self.fail(line, col, "E_TYPE_MISMATCH") catch {};
             return null;
         }
-        call.checked_arg_type = base_type;
+        // Mixed integer/float arguments (`Math.pow(10000.0, i)`) widen both
+        // to `number`, as Math.max/min do (spec 403): in JS every numeric
+        // argument is `number`. Same-typed arguments are left alone.
+        var arg_type = base_type;
+        if (!types.same(base_type, exp_type)) {
+            arg_type = .f64;
+            for (call.args) |arg| {
+                self.ensureAssignable(program, .f64, arg, line, col) catch return null;
+            }
+        }
+        call.checked_arg_type = arg_type;
         call.checked_type = .f64;
         return .f64;
     }

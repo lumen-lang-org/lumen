@@ -1,0 +1,17 @@
+{
+  "feature": "504-math-pow-mixed-numeric",
+  "cases": [
+    {
+      "id": "pow.valid.mixed",
+      "source": "../examples/valid/pow.ts",
+      "phase": "compile-run",
+      "expect": { "stdout": "8 8 1.7320508075688772 1024\n3.375" }
+    },
+    {
+      "id": "pow.invalid.string-arg",
+      "source": "../examples/invalid/string-arg.ts",
+      "phase": "diagnostics",
+      "expect": { "diagnostic": "type mismatch" }
+    }
+  ]
+}
